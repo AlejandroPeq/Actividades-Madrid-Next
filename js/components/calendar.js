@@ -26,9 +26,11 @@ const startOfDay = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); retur
 export async function mount(root, ctx) {
   const data = await getAnalysisData(ctx);
   const all = data.rows.filter((r) => r.start);
-  const { filterForm, subscribe, matchesFilters, reapplyFilters } = await import("./filters.js");
-  // Filtros comunes (todos, también «Cuándo»: el calendario muestra sólo lo que cae en ese periodo)
-  const filtered = () => all.filter((r) => matchesFilters(r));
+  const { filterForm, subscribe, matchesFilters, reapplyFilters, getFilters, setFilters } = await import("./filters.js");
+  // Filtros comunes (todos, también «Cuándo»: el calendario muestra sólo lo que cae en ese periodo).
+  // El «día concreto» es el propio día elegido: no recorta el mes ni el río.
+  const isDayFilter = () => getFilters().when === "day";
+  const filtered = () => all.filter((r) => matchesFilters(r, isDayFilter() ? ["when"] : []));
   let rows = filtered();
   const layerView = await ctx.view.whenLayerView(ctx.activitiesLayer).catch(() => null);
   const today = startOfDay(Date.now());
@@ -111,15 +113,15 @@ export async function mount(root, ctx) {
   const pickFromRiver = (clientX) => {
     const r = river.getBoundingClientRect();
     const i = Math.max(0, Math.min(RIVER_DAYS - 1, Math.floor(((clientX - r.left) / r.width) * RIVER_DAYS)));
-    select(D0 + (r0 + i) * DAY);
+    select(D0 + (r0 + i) * DAY); // al soltar se fija como filtro (sin recalcular todo en cada movimiento)
   };
   let dragging = false;
   river.addEventListener("pointerdown", (e) => { dragging = true; river.setPointerCapture(e.pointerId); pickFromRiver(e.clientX); });
   river.addEventListener("pointermove", (e) => { if (dragging) pickFromRiver(e.clientX); });
-  river.addEventListener("pointerup", () => (dragging = false));
+  river.addEventListener("pointerup", () => { dragging = false; select(S.day, { user: true }); });
   river.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") { e.preventDefault(); select(S.day + DAY); }
-    if (e.key === "ArrowLeft") { e.preventDefault(); select(S.day - DAY); }
+    if (e.key === "ArrowRight") { e.preventDefault(); select(S.day + DAY, { user: true }); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); select(S.day - DAY, { user: true }); }
   });
 
   // ---------------------------------------------------------- Rejilla + agenda
@@ -183,12 +185,15 @@ export async function mount(root, ctx) {
     grid.classList.toggle("is-anim", animate);
     grid.replaceChildren(...cells);
   }
-  grid.addEventListener("click", (e) => { const c = e.target.closest("[data-t]"); if (c) select(Number(c.dataset.t)); });
+  grid.addEventListener("click", (e) => { const c = e.target.closest("[data-t]"); if (c) select(Number(c.dataset.t), { user: true }); });
 
   // ---------------------------------------------------------- Selección
   let dayRows = [];
-  function select(t) {
+  function select(t, { user = false } = {}) {
     t = startOfDay(Math.max(D0, Math.min(D0 + (N - 1) * DAY, t)));
+    // Elegir un día lo fija como filtro común «Día concreto» (coherente en todas las herramientas)
+    const f = getFilters();
+    if (user && !S.playing && !(f.when === "day" && f.day === t)) { S.day = t; setFilters({ when: "day", day: t }); return; }
     S.day = t;
     const dt = new Date(t);
     if (dt.getMonth() !== S.month || dt.getFullYear() !== S.year) { S.month = dt.getMonth(); S.year = dt.getFullYear(); renderMonth(); }
@@ -247,7 +252,12 @@ export async function mount(root, ctx) {
 
   function applyMap() {
     if (!layerView) return;
-    if (!S.mapOff) {
+    const f = getFilters();
+    if (S.mode === "all" && f.when === "day" && f.day === S.day) {
+      // El filtro común ya muestra (y encuadra) este día
+      lastFocus = `${S.day}|${S.mode}`;
+      clearMapFilter("calendar"); reapplyFilters();
+    } else if (!S.mapOff) {
       const sig = `${S.day}|${S.mode}`;
       if (calReady && !S.playing && sig !== lastFocus) focusResults(ctx, subset());
       lastFocus = sig;
@@ -262,8 +272,8 @@ export async function mount(root, ctx) {
   // ---------------------------------------------------------- Navegación y timelapse
   prev.addEventListener("click", () => { const d0 = new Date(S.year, S.month - 1, 1); S.month = d0.getMonth(); S.year = d0.getFullYear(); renderMonth(); });
   next.addEventListener("click", () => { const d0 = new Date(S.year, S.month + 1, 1); S.month = d0.getMonth(); S.year = d0.getFullYear(); renderMonth(); });
-  todayBtn.addEventListener("click", () => select(today));
-  const stop = () => { clearInterval(S.playing); S.playing = 0; play.classList.remove("is-on"); play.querySelector("span").textContent = "Reproducir"; play.querySelector("calcite-icon").icon = "play"; };
+  todayBtn.addEventListener("click", () => select(today, { user: true }));
+  const stop = () => { const was = !!S.playing; clearInterval(S.playing); S.playing = 0; if (was) select(S.day, { user: true }); play.classList.remove("is-on"); play.querySelector("span").textContent = "Reproducir"; play.querySelector("calcite-icon").icon = "play"; };
   play.addEventListener("click", () => {
     if (S.playing) return stop();
     play.classList.add("is-on");
@@ -272,13 +282,13 @@ export async function mount(root, ctx) {
     S.playing = setInterval(() => { if (S.day >= D0 + (N - 2) * DAY) return stop(); select(S.day + DAY); }, 650);
   });
 
-  window.addEventListener("amv:calendar-goto", (e) => select(e.detail.date));
+  window.addEventListener("amv:calendar-goto", (e) => select(e.detail.date, { user: true }));
 
   renderMonth();
   // Al cambiar los filtros comunes en cualquier herramienta: río, mes y agenda se recalculan
-  subscribe(() => { rows = filtered(); buildIndex(); drawRiver(); renderMonth(false); select(S.day); });
+  subscribe((f) => { rows = filtered(); buildIndex(); drawRiver(); renderMonth(false); select(f.when === "day" && f.day != null ? f.day : S.day); });
   let calReady = false, lastFocus = "";
-  select(today);
+  select(isDayFilter() && getFilters().day != null ? getFilters().day : today);
   calReady = true;
 
   return {

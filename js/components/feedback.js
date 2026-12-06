@@ -22,7 +22,7 @@ const FACES = [
   { v: 5, label: "Me encanta", color: "#6E9BFF", mouth: "M8.5 14.5 Q12 19 15.5 14.5 Z", brow: "" },
 ];
 const CATS = [
-  ["encontrar", "Encontrar actividades"], ["descubre", "Descubre"], ["mapa", "Mapa 3D"],
+  ["general", "En general"], ["encontrar", "Encontrar actividades"], ["descubre", "Descubre"], ["mapa", "Mapa 3D"],
   ["datos", "Datos"], ["rendimiento", "Rendimiento"], ["error", "Algo falla"], ["idea", "Una idea"],
 ];
 
@@ -82,7 +82,7 @@ export async function openFeedback(ctx) {
   FB.ctx = ctx;
   if (FB.box) return close();
   window.dispatchEvent(new CustomEvent("amv:overlay", { detail: "feedback" }));
-  FB.rating = 0; FB.cat = null;
+  FB.rating = 0; FB.cat = "general"; // «En general» marcado por defecto
   const configured = !!(ctx.conf.feedback?.itemId || ctx.conf.feedback?.url);
 
   const box = el("section", "fb", null, { role: "dialog", "aria-label": "Tu opinión sobre el visor" });
@@ -90,6 +90,7 @@ export async function openFeedback(ctx) {
   const x = el("button", "fb__x", null, { type: "button", "aria-label": "Cerrar" });
   x.append(icon("x"));
   head.append(el("strong", null, "¿Qué te parece el visor?"), x);
+  const body = el("div", "fb__body");
 
   const faces = el("div", "fb__faces", null, { role: "radiogroup", "aria-label": "Valoración" });
   for (const f of FACES) {
@@ -104,13 +105,14 @@ export async function openFeedback(ctx) {
   const more = el("div", "fb__more");
   const inner = el("div");
   const chips = el("div", "fb__cats", null, { role: "radiogroup", "aria-label": "Sobre qué" });
-  for (const [id, t] of CATS) chips.append(el("button", "fb-cat", t, { type: "button", "data-id": id, "aria-pressed": "false" }));
+  for (const [id, t] of CATS) chips.append(el("button", "fb-cat", t, { type: "button", "data-id": id, "aria-pressed": String(id === FB.cat) }));
   const ta = el("textarea", "fb__text", null, { rows: "3", maxlength: "1000", placeholder: "Cuéntanos más (opcional)", "aria-label": "Comentario" });
   const counter = el("span", "fb__count", "0/1000");
   const foot = el("div", "fb__foot");
   const note = el("span", "fb__note", configured ? "Anónimo · sin datos personales" : "Modo de prueba: falta configurar el servicio");
-  const send = el("button", "fb__send", null, { type: "button" });
+  const send = el("button", "fb__send", null, { type: "button", disabled: "" });
   send.append(el("span", null, "Enviar"), icon("send"));
+  const hint = el("span", "fb__hint", "Elige una cara para valorar");
   foot.append(note, send);
   inner.append(el("span", "fb__label", "¿Sobre qué?"), chips, ta, counter, foot);
   more.append(inner);
@@ -119,7 +121,10 @@ export async function openFeedback(ctx) {
   done.innerHTML = `<svg viewBox="0 0 52 52" width="64" height="64" aria-hidden="true"><circle cx="26" cy="26" r="23" class="fb-done__ring"/><path d="M15 27 l7 7 l15 -16" class="fb-done__check"/></svg>
     ${Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg"></i>`).join("")}<strong>¡Gracias!</strong><span>Tu opinión nos ayuda a mejorar el visor.</span>`;
 
-  box.append(head, faces, more, done);
+  body.append(faces, hint, more, done);
+  box.append(head, body);
+  // Móvil: «Enviar» siempre visible, fijo al pie de la hoja
+  if (ctx.isMobile()) { foot.classList.add("is-pinned"); box.append(foot); }
   (document.getElementById("sceneContainer") ?? document.body).append(box);
   FB.box = box;
   requestAnimationFrame(() => box.classList.add("is-in"));
@@ -133,12 +138,14 @@ export async function openFeedback(ctx) {
     faces.querySelectorAll(".fb-face").forEach((f) => { const on = f === b; f.setAttribute("aria-checked", String(on)); f.classList.toggle("is-on", on); });
     box.style.setProperty("--c", b.style.getPropertyValue("--c"));
     box.classList.add("is-rated");
+    send.disabled = false;
+    hint.textContent = `${FACES[FB.rating - 1].label} · añade un comentario si quieres`;
     if (!ctx.isMobile()) setTimeout(() => ta.focus({ preventScroll: true }), 300);
   });
   chips.addEventListener("click", (e) => {
     const b = e.target.closest(".fb-cat");
     if (!b) return;
-    FB.cat = FB.cat === b.dataset.id ? null : b.dataset.id;
+    FB.cat = b.dataset.id; // siempre hay una opción elegida («En general» por defecto)
     chips.querySelectorAll(".fb-cat").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.id === FB.cat)));
   });
   ta.addEventListener("input", () => { counter.textContent = `${ta.value.length}/1000`; });

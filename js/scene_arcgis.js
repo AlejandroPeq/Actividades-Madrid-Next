@@ -125,6 +125,9 @@ function createScene(conf) {
   sceneEl.setAttribute("item-id", conf.scene.itemId);
   sceneEl.setAttribute("quality-profile", qualityFor(conf.scene.qualityProfile));
   $("sceneContainer").prepend(sceneEl);
+  // Sin contorno de foco al pulsar con ratón o dedo; con teclado se mantiene
+  sceneEl.addEventListener("pointerdown", () => sceneEl.classList.add("is-pointer"), true);
+  window.addEventListener("keydown", (e) => { if (e.key === "Tab") sceneEl.classList.remove("is-pointer"); }, true);
   return sceneEl;
 }
 

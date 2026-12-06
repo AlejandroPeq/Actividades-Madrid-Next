@@ -260,6 +260,7 @@ function setLive(on) {
 // -------------------------------------------------------------------------
 const M = { date: null, shadows: true, weather: null, wind: { on: false, speed: 15, dir: 270 }, open: true, seeded: false };
 try { Object.assign(M, JSON.parse(localStorage.getItem("amv:wxManual2") ?? "{}")); } catch { /* sin preferencias */ }
+if (window.matchMedia?.("(max-width: 760px)").matches) M.wind = { ...M.wind, on: false }; // móvil: sin viento por defecto
 const saveManual = () => { try { localStorage.setItem("amv:wxManual2", JSON.stringify(M)); } catch { /* modo privado */ } };
 
 /** Parte del tiempo real que se estaba emulando (sin saltos al desmarcar). */
@@ -677,6 +678,8 @@ export async function initWeather(ctx) {
   let pref = null;
   try { pref = localStorage.getItem("amv:wxLive"); } catch { /* modo privado */ }
   W.live = pref == null ? c.liveByDefault !== false : pref === "1";
+  // Móvil: viento animado desactivado por defecto (rendimiento); se puede activar en el panel
+  if (ctx.isMobile?.() && W.windOn === null) W.windOn = false;
   const env = ctx.view.environment;
   W.orig = { weather: env.weather?.clone?.() ?? env.weather, date: env.lighting?.date ? new Date(env.lighting.date).getTime() : null };
   W.ready = load(ctx.conf).then((d) => { W.data = d; }).catch((err) => { console.warn("[weather]", err); throw err; });

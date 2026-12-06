@@ -106,6 +106,10 @@ export async function toggleSources(ctx) {
     ic: "route", kind: "Callejero · Cómo llegar", title: ctx.conf.transport?.streets?.layerTitle ?? "TramosCalleMadrid",
     desc: "Tramos de calle de la propia escena, con los que se calculan los caminos a pie, en bici y en coche.",
   });
+  if (ctx.conf.analysis?.postalCodes?.url) item({
+    ic: "envelope", kind: "Códigos postales · Filtros", title: ctx.conf.analysis.postalCodes.source ?? "Códigos postales",
+    desc: "Zonas postales del municipio de Madrid (CNIG) para filtrar las actividades por código postal.",
+  });
 
   // 6) Tiempo
   const wxItem = item({ ic: "partly-cloudy", kind: "Previsión meteorológica", title: "Open-Meteo / AEMET", desc: "Situación actual y previsión de Madrid para el tiempo de la escena." });

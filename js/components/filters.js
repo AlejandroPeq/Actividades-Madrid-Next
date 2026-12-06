@@ -24,10 +24,10 @@ import { focusResults, focusExtent } from "./focus.js";
 const DAY = 864e5;
 const startOfDay = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const CITY = () => ({ level: "city", units: [], keys: new Set(), name: null, extent: null, oids: null });
-const DEFAULT = () => ({ scope: CITY(), when: "all", from: null, to: null, acceso: "all", theme: "all", audience: "all", franja: "all" });
+const DEFAULT = () => ({ scope: CITY(), when: "all", day: null, from: null, to: null, acceso: "all", theme: "all", audience: "all", franja: "all" });
 
 const F = { state: DEFAULT(), listeners: new Set(), ctx: null, data: null, sections: null, secOf: null, seasons: [], outlines: [] };
-const UNIT_TXT = { district: ["distrito", "distritos"], barrio: ["barrio", "barrios"], section: ["sección", "secciones"], area: ["área", "áreas"] };
+const UNIT_TXT = { district: ["distrito", "distritos"], barrio: ["barrio", "barrios"], section: ["sección", "secciones"], cp: ["código postal", "códigos postales"], area: ["área", "áreas"] };
 const scopeSig = (sc) => `${sc.level}|${[...sc.keys].join(",")}`;
 
 export const getFilters = () => F.state;
@@ -38,6 +38,7 @@ export async function setFilters(patch) {
   const prevScope = F.state.scope;
   F.state = { ...F.state, ...patch };
   if (F.state.scope.level === "section") await sectionOfRows();
+  if (F.state.scope.level === "cp") await postalOfRows();
   const scopeChanged = patch.scope && scopeSig(patch.scope) !== scopeSig(prevScope);
   applyToMap({ focus: scopeChanged ? "scope" : "results" });
   F.listeners.forEach((f) => f(F.state));
@@ -61,6 +62,7 @@ function window_(s) {
     case "weekend": { const sat = t + (5 - dow) * DAY; return [Math.max(t, sat), sat + 2 * DAY - 1]; }
     case "week": return [t, t + 7 * DAY - 1];
     case "month": return [t, t + 30 * DAY - 1];
+    case "day": return s.day != null ? [startOfDay(s.day), startOfDay(s.day) + DAY - 1] : null;
     case "custom": return [s.from ? startOfDay(s.from) : -Infinity, s.to ? startOfDay(s.to) + DAY - 1 : Infinity];
     default: return null;
   }
@@ -72,7 +74,7 @@ export function matchesFilters(r, omit = []) {
   const sc = s.scope;
   if (!omit.includes("scope") && sc.units.length) {
     if (sc.level === "area") { if (!sc.oids?.has(r.oid)) return false; }
-    else if (!sc.keys.has(sc.level === "district" ? r.district : sc.level === "barrio" ? r.barrio : F.secOf?.get(r.oid))) return false;
+    else if (!sc.keys.has(sc.level === "district" ? r.district : sc.level === "barrio" ? r.barrio : sc.level === "cp" ? F.cpOf?.get(r.oid) : F.secOf?.get(r.oid))) return false;
   }
   if (!omit.includes("when") && s.when !== "all") {
     if (s.when === "now") { if (r.estado !== "En curso") return false; }
@@ -88,12 +90,13 @@ export function matchesFilters(r, omit = []) {
 }
 export const selection = (rows, omit = []) => rows.filter((r) => matchesFilters(r, omit));
 
+const fmtDayChip = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric", month: "short" });
 const WHEN_TXT = { now: "Ahora", today: "Hoy", tomorrow: "Mañana", weekend: "Este finde", week: "7 días", month: "30 días", custom: "Fechas" };
 /** Resumen legible de los filtros activos. */
 export function summary(omit = []) {
   const s = F.state, p = [];
   if (!omit.includes("scope") && s.scope.units.length) p.push(s.scope.name);
-  if (!omit.includes("when") && s.when !== "all") p.push(s.when.startsWith("season:") ? seasonById(s.when.slice(7))?.title : WHEN_TXT[s.when]);
+  if (!omit.includes("when") && s.when !== "all") p.push(s.when.startsWith("season:") ? seasonById(s.when.slice(7))?.title : s.when === "day" && s.day != null ? fmtDayChip.format(s.day) : s.when === "custom" && (s.from || s.to) ? `${s.from ? fmtDayChip.format(s.from) : "…"} → ${s.to ? fmtDayChip.format(s.to) : "…"}` : WHEN_TXT[s.when]);
   if (s.acceso !== "all") p.push(s.acceso === "free" ? "Gratis" : "De pago");
   if (s.theme !== "all") p.push(themeById(s.theme).title);
   if (s.audience !== "all") p.push(s.audience);
@@ -137,8 +140,62 @@ async function unitsOf(level) {
     F.hoodDistrict ??= new Map(F.data.rows.filter((r) => r.barrio).map((r) => [r.barrio, r.district]));
     return (F.data.hoods ?? []).map((h) => ({ key: h.name, name: h.name, sub: F.hoodDistrict.get(h.name), geometry: h.geometry }));
   }
+  if (level === "cp") return postalUnits();
   if (level === "section") return (await loadSections()).map((x) => ({ key: x.code, name: `Sección ${x.code}`, sub: `${x.barrio} · ${x.district}`, geometry: x.geometry }));
   return [];
+}
+
+/**
+ * Códigos postales (polígonos del CNIG, configurables en conf.analysis.postalCodes).
+ * El código de cada actividad se calcula por contención, como las secciones.
+ */
+async function loadPostal() {
+  if (F.postal) return F.postal;
+  const c = F.ctx.conf.analysis?.postalCodes;
+  if (!c?.url) return (F.postal = []);
+  try {
+    const FeatureLayer = await $arcgis.import("@arcgis/core/layers/FeatureLayer.js");
+    const l = new FeatureLayer({ url: c.url });
+    const res = await l.queryFeatures({ where: c.where ?? "1=1", outFields: [c.codeField], returnGeometry: true, outSpatialReference: { wkid: 4326 }, maxAllowableOffset: 0.00002 });
+    const by = new Map();
+    for (const f of res.features) {
+      const code = String(f.attributes[c.codeField] ?? "").trim();
+      if (!/^\d{5}$/.test(code) || !f.geometry) continue;
+      by.set(code, by.has(code) ? (await $arcgis.import("@arcgis/core/geometry/operators/unionOperator.js")).execute(by.get(code), f.geometry) : f.geometry);
+    }
+    F.postal = [...by].map(([code, geometry]) => ({ code, geometry }));
+  } catch (e) { console.warn("[filtros] códigos postales", e); F.postal = []; }
+  return F.postal;
+}
+/** Código postal de cada actividad (se calcula una vez, al usarse). */
+async function postalOfRows() {
+  if (F.cpOf) return F.cpOf;
+  const [Point, containsOperator] = await $arcgis.import(["@arcgis/core/geometry/Point.js", "@arcgis/core/geometry/operators/containsOperator.js"]);
+  const cps = await loadPostal();
+  const map = new Map();
+  for (const r of F.data.rows) {
+    if (!r.geometry) continue;
+    const pt = new Point({ longitude: r.geometry.x, latitude: r.geometry.y });
+    const z = cps.find((x) => x.geometry.extent.contains(pt) && containsOperator.execute(x.geometry, pt));
+    if (z) map.set(r.oid, z.code);
+  }
+  F.cpOf = map;
+  return map;
+}
+async function postalUnits() {
+  const [cps, of] = await Promise.all([loadPostal(), postalOfRows()]);
+  const n = new Map(), dist = new Map();
+  for (const r of F.data.rows) {
+    const c = of.get(r.oid);
+    if (!c) continue;
+    n.set(c, (n.get(c) ?? 0) + 1);
+    const d = dist.get(c) ?? new Map(); d.set(r.district, (d.get(r.district) ?? 0) + 1); dist.set(c, d);
+  }
+  return cps.map((x) => {
+    const k = n.get(x.code) ?? 0;
+    const top = [...(dist.get(x.code) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0];
+    return { key: x.code, name: `C.P. ${x.code}`, sub: `${top ? `${top} · ` : ""}${k} actividad${k === 1 ? "" : "es"}`, geometry: x.geometry };
+  });
 }
 
 /** Construye el ámbito a partir de un nivel y sus unidades elegidas. */
@@ -333,11 +390,16 @@ async function applyToMap({ focus = "results" } = {}) {
   // Contorno de cada zona del ámbito (gráficos de la vista: no añade capas).
   // Sin esperas entre quitar y poner: así dos cambios seguidos no dejan contornos huérfanos.
   const seq = (F.seq = (F.seq ?? 0) + 1);
+  // El encuadre pedido se conserva aunque otra herramienta vuelva a aplicar el
+  // filtro «sin encuadre» justo después (p. ej. Buscar al recibir el aviso)
+  if (focus !== "none") F.focus = focus;
   const Graphic = await $arcgis.import("@arcgis/core/Graphic.js");
   if (seq !== F.seq) return; // llegó un cambio más reciente
+  focus = F.focus ?? "none";
+  F.focus = null;
   ctx.view.graphics.removeMany(ctx.view.graphics.filter((x) => x.attributes?.amvScope).toArray());
   const sc = F.state.scope;
-  F.outlines = sc.units.map((u) => new Graphic({ geometry: u.geometry, symbol: FILL(0.07), attributes: { amvScope: true } }));
+  F.outlines = sc.units.filter((u) => u.geometry).map((u) => new Graphic({ geometry: u.geometry, symbol: FILL(0.07), attributes: { amvScope: true } }));
   if (F.outlines.length) ctx.view.graphics.addMany(F.outlines);
   if (P.on) renderBar();
   // Filtro de la capa de actividades (lo respetan marcadores, calor, Red Viva…)
@@ -376,7 +438,7 @@ export async function initFilters(ctx, data) {
 // -------------------------------------------------------------------------
 // Formulario común (plegable)
 // -------------------------------------------------------------------------
-const LEVELS = [["city", "Madrid"], ["district", "Distrito"], ["barrio", "Barrio"], ["section", "Sección"], ["area", "Área"]];
+const LEVELS = [["city", "Madrid"], ["district", "Distrito"], ["barrio", "Barrio"], ["cp", "C.P."], ["section", "Sección"], ["area", "Área"]];
 
 /**
  * Formulario de filtros sincronizado. Mismo aspecto y valores en todas las herramientas.
@@ -471,6 +533,7 @@ export function filterForm(ctx, data, { key, open = false, omit = [], extraActio
     clear.hidden = !parts.length;
 
     const fields = [];
+    let whereField = null, whenField = null;
     // Ámbito
     if (!omit.includes("scope")) {
       const sc = s.scope;
@@ -513,7 +576,7 @@ export function filterForm(ctx, data, { key, open = false, omit = [], extraActio
         }
         scopeCtl.append(acts);
       }
-      fields.push(formField("Ámbito", [levelSeg, scopeCtl], { full: true }));
+      whereField = formField("Dónde", [levelSeg, scopeCtl], { full: true });
     }
     // Cuándo
     if (!omit.includes("when")) {
@@ -524,19 +587,39 @@ export function filterForm(ctx, data, { key, open = false, omit = [], extraActio
       if (s.to) dTo.valueAsNumber = s.to;
       custom.append(dFrom, el("span", null, "→"), dTo);
       custom.hidden = s.when !== "custom";
+      // Día concreto (también lo fija la Agenda al elegir un día)
+      const dayBox = el("div", "srch__dates srch__day");
+      const dDay = el("input", "an-select", null, { type: "date", "aria-label": "Día" });
+      if (s.day != null) { const d = new Date(s.day); dDay.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+      dayBox.append(dDay);
+      dayBox.hidden = s.when !== "day";
+      dDay.addEventListener("change", () => { if (dDay.value) { const [y, m, d] = dDay.value.split("-").map(Number); setFilters({ when: "day", day: new Date(y, m - 1, d).getTime() }); } });
+      // El selector de fecha se abre al pulsar en cualquier parte del campo
+      for (const inp of [dFrom, dTo, dDay]) {
+        inp.classList.add("ff__date");
+        inp.addEventListener("click", () => { try { inp.showPicker?.(); } catch { /* navegador sin showPicker */ } });
+      }
       dFrom.addEventListener("change", () => setFilters({ from: dFrom.valueAsNumber || null }));
       dTo.addEventListener("change", () => setFilters({ to: dTo.valueAsNumber || null }));
-      const when = chips([
+      // Tres grupos para encontrar antes la opción: rápidas, por fecha y temporadas
+      const onWhen = (id) => setFilters(id === "day" ? { when: "day", day: s.day ?? startOfDay(Date.now()) } : { when: id });
+      const sub = (t) => el("span", "ff__sub", t);
+      const quick = chips([
         { id: "all", title: "Todo" }, { id: "now", title: "Ahora" }, { id: "today", title: "Hoy" }, { id: "tomorrow", title: "Mañana" },
-        { id: "weekend", title: "Este finde" }, { id: "week", title: "7 días" }, { id: "month", title: "30 días" }, { id: "custom", title: "Elegir fechas" },
-        ...F.seasons.map((x) => ({ id: `season:${x.id}`, title: x.title, count: x.n })),
-      ], s.when, (id) => setFilters({ when: id }));
-      fields.push(formField("Cuándo", [when, custom], { full: true }));
+        { id: "weekend", title: "Este finde" }, { id: "week", title: "7 días" }, { id: "month", title: "30 días" },
+      ], s.when, onWhen);
+      const byDate = chips([{ id: "day", title: "Un día concreto" }, { id: "custom", title: "Entre dos fechas" }], s.when, onWhen);
+      const parts = [quick, sub("Por fecha"), byDate, dayBox, custom];
+      if (F.seasons.length) parts.push(sub("Temporadas"), chips(F.seasons.map((x) => ({ id: `season:${x.id}`, title: x.title, count: x.n })), s.when, onWhen));
+      whenField = formField("Cuándo", parts, { full: true });
     }
-    fields.push(formField("Acceso", seg([["all", "Todas"], ["free", "Gratis"], ["paid", "De pago"]], s.acceso, (v) => setFilters({ acceso: v })), { full: true }));
+    // Orden: cuándo → dónde → qué → precio → horario
+    if (whenField) fields.push(whenField);
+    if (whereField) fields.push(whereField);
     fields.push(formField("Temática", select([["all", "Todas las temáticas"], ...THEMES.map((t) => [t.id, t.title])], s.theme, (v) => setFilters({ theme: v }), "Temática")));
     fields.push(formField("Público", select([["all", "Todo el público"], ...audOptions.map((a) => [a, a])], s.audience, (v) => setFilters({ audience: v }), "Público")));
-    fields.push(formField("Horario", select([["all", "Cualquier hora"], ["Mañana", "Mañana"], ["Tarde", "Tarde"], ["Noche", "Noche"], ["Sin hora", "Sin hora"]], s.franja, (v) => setFilters({ franja: v }), "Horario")));
+    fields.push(formField("Precio", seg([["all", "Todas"], ["free", "Gratis"], ["paid", "De pago"]], s.acceso, (v) => setFilters({ acceso: v })), { full: true }));
+    fields.push(formField("Horario", seg([["all", "Cualquiera"], ["Mañana", "Mañana"], ["Tarde", "Tarde"], ["Noche", "Noche"]], s.franja, (v) => setFilters({ franja: v })), { full: true }));
 
     const count = el("span", "sm-count");
     count.append(el("b", null, nf.format(n)), document.createTextNode(` actividad${n === 1 ? "" : "es"}${s.scope.units.length && !omit.includes("scope") ? ` en ${s.scope.name}` : " en todo Madrid"}`));

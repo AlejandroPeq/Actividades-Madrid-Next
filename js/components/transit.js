@@ -777,8 +777,10 @@ async function drawNear(ctx, dest, p, color, label) {
 // -------------------------------------------------------------------------
 let pendingOid = null;
 /** Abre «Cómo llegar» para una actividad (ficha, detalle móvil, Descubre…). */
+let backPanel = null; // panel desde el que se abrió (para volver a la ficha en móvil)
 export async function openTransit(ctx, oid) {
   pendingOid = oid;
+  if (ctx.app.activePanel && ctx.app.activePanel !== "transit") backPanel = ctx.app.activePanel;
   // Vista limpia: la ficha flotante se cierra para dejar ver el entorno
   window.dispatchEvent(new CustomEvent("amv:overlay", { detail: "transit" }));
   await ctx.openPanel("transit");
@@ -849,6 +851,7 @@ export async function mount(root, ctx) {
   try { S.origin = JSON.parse(localStorage.getItem(ORIGIN_KEY) ?? "null"); } catch { /* sin preferencia */ }
   streetsLayer(ctx); // se prepara el callejero en paralelo
 
+  const backBar = el("div", "trv-backbar"); // «Volver a la ficha»: arriba del todo, donde se espera
   const head = el("section", "trv-head");
   const around = el("section", "trv-around");
   const planBox = el("section", "trv-plan");
@@ -860,7 +863,7 @@ export async function mount(root, ctx) {
     b.addEventListener("click", () => setTab(id));
     tabsBar.append(b);
   }
-  wrap.append(head, tabsBar, planBox, around);
+  wrap.append(backBar, head, tabsBar, planBox, around);
   function setTab(id) {
     S.tab = id;
     tabsBar.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === id)));
@@ -880,7 +883,16 @@ export async function mount(root, ctx) {
   function renderHead() {
     const d = dest();
     head.replaceChildren();
+    backBar.replaceChildren();
     if (!d) { head.append(el("p", "empty", "Elige una actividad y pulsa «Cómo llegar» en su ficha.")); return; }
+    // Volver a la ficha de la actividad (en el panel en móvil; flotante en escritorio)
+    const back = el("button", "trv-back", null, { type: "button" });
+    back.append(icon("chevron-left"), el("span", null, "Ver la ficha de la actividad"));
+    back.addEventListener("click", async () => {
+      if (ctx.isMobile?.()) { const { showActivityDetail } = await import("./detail.js"); showActivityDetail(ctx, d.r.oid, { panel: backPanel ?? "search" }); }
+      else { const { openActivityCard } = await import("./symbology.js"); openActivityCard(ctx, d.r.oid, { fly: true }); }
+    });
+    backBar.append(back);
     const main = el("div", "trv-head__main");
     const t = el("div", "trv-head__t");
     const place = el("span", "trv-head__place");

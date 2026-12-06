@@ -70,7 +70,8 @@
     "neighborhoods": {
       "url": "https://services-eu1.arcgis.com/UrtTdLP2PYSxwtI6/arcgis/rest/services/L%C3%ADmites_administrativos_oficiales_del_Ayuntamiento_de_Madrid/FeatureServer/1",
       "nameField": "NOMBRE"
-    }
+    },
+    "postalCodes": { "url": "https://services-eu1.arcgis.com/qqueQAobFVcjHMe0/arcgis/rest/services/CP_CNIG/FeatureServer/0", "codeField": "COD_POSTAL", "where": "CODIGO_INE = 28079", "source": "CNIG · Códigos postales" }
   },
   "transport": {
     "_nota": "«Cómo llegar»: todo procede de los servicios públicos ArcGIS del Consorcio Regional de Transportes de Madrid (sin servicios de rutas ni créditos). La ruta en Metro, Metro Ligero y Cercanías se calcula en el navegador con los tramos de cada línea.",
@@ -137,6 +138,7 @@
       { "id": "discover", "label": "Descubre" },
       { "id": "search", "label": "Buscar" },
       { "id": "calendar", "label": "Agenda" },
+      { "id": "weather", "label": "Tiempo" },
       { "id": "guide", "label": "Ayuda", "icon": "question" }
     ]
   },

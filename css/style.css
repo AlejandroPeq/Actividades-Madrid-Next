@@ -193,6 +193,8 @@ body.viewer {
 /* ---- Escena ---- */
 .scene-wrap { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 30%, #0f1a2c, var(--bg) 70%); overflow: hidden; }
 .scene-wrap arcgis-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Sin contorno de foco tras pulsar la escena (con Tab vuelve a verse) */
+arcgis-scene.is-pointer { --arcgis-internal-view-color-focus: transparent; }
 
 /* ---- Buscador de cabecera (abre la paleta) ---- */
 
@@ -1613,7 +1615,7 @@ body.is-leaving .welcome-card { opacity: 0; transform: translateY(-12px); }
   /* Barra tipo app: destacada a la izquierda (dentro de la barra), achaflanada como la de escritorio */
   .mtabs {
     position: absolute; z-index: 14; left: 0; right: 0; bottom: 0; height: var(--mtabs-h);
-    display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 2px;
+    display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)); align-items: center; gap: 2px;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
     background: linear-gradient(180deg, rgba(14, 20, 31, .98), rgba(6, 9, 15, .99));
     border-top: 1px solid var(--line-2);
@@ -2942,3 +2944,135 @@ body.viewer .app-header { overflow-x: clip; overflow-y: visible; } /* sin desbor
 .srch { grid-template-columns: minmax(0, 1fr); }
 .srch > *, .ff, .ff__body > *, .an-filters__grid > * { min-width: 0; }
 .panel__body { overflow-x: hidden; }
+
+/* Ficha en el panel (móvil): animaciones de la ficha en estilo claro */
+.adetail__stack { display: grid; grid-template-columns: 40px 1fr 40px; gap: 6px; align-items: center; }
+.adetail__nav { height: 40px; display: grid; place-items: center; border: 1px solid var(--line-2); background: #fff; color: var(--text-2); cursor: pointer; }
+.adetail__nav:active { color: var(--accent); border-color: var(--accent); }
+.adetail__stacklbl { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid var(--line-2); background: #f5f8fb; color: var(--text); font: 600 13px var(--font-main); cursor: pointer; }
+.adetail__stacklbl b { font-family: var(--font-mono); color: var(--accent); }
+.adetail__stacklbl calcite-icon { transition: transform .2s var(--ease); }
+.adetail__stacklbl.is-open calcite-icon { transform: rotate(180deg); }
+.adetail__list { grid-column: 1 / -1; list-style: none; margin: 2px 0 0; padding: 0; max-height: 240px; overflow-y: auto; display: grid; gap: 4px; animation: adetailDrop .22s var(--ease); }
+@keyframes adetailDrop { from { opacity: 0; transform: translateY(-4px); } }
+.adetail__list li { --urg: #3cf2c4; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-left: 3px solid var(--urg); background: #fff; font-size: 13.5px; color: var(--text); cursor: pointer; }
+.adetail__list li.is-current { background: color-mix(in srgb, var(--accent) 9%, #fff); border-color: color-mix(in srgb, var(--accent) 40%, transparent); border-left-color: var(--urg); font-weight: 600; }
+.adetail__list small { color: var(--muted); font-size: 12px; }
+.adetail__hero { display: grid; grid-template-columns: 88px 1fr; gap: 16px; align-items: center; padding: 14px; border: 1px solid var(--line); background: linear-gradient(180deg, #fff, #f6f9fc); }
+.adetail__ring { position: relative; width: 88px; height: 88px; }
+.adetail__ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.adetail__ring circle { fill: none; }
+.adetail__ring .tick { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 2 4; }
+.adetail__ring .bg { stroke: #e9eef4; stroke-width: 5; }
+.adetail__ring .fg { stroke: var(--urg); stroke-width: 5; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--urg) 60%, transparent)); transition: stroke-dashoffset 1.1s var(--ease); }
+.adetail__ringtxt { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.adetail__ringtxt strong { font-size: 27px; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
+.adetail__ringtxt small { font-size: 10px; color: var(--muted); max-width: 62px; line-height: 1.2; margin-top: 2px; }
+.adetail__dates { display: grid; gap: 3px; min-width: 0; }
+.adetail__dates strong { font-size: 15.5px; color: var(--text); }
+.adetail__dates strong::first-letter { text-transform: uppercase; }
+.adetail__dates span { font-size: 13.5px; color: var(--text-2); }
+.adetail__dates small { font-size: 12px; color: var(--muted); }
+.adetail__timeline { padding: 2px 2px 0; }
+.adetail__track { position: relative; height: 5px; background: #e9eef4; }
+.adetail__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--urg) 35%, #fff), var(--urg)); transition: width 1.1s var(--ease); }
+.adetail__today { position: absolute; top: -5px; width: 3px; height: 15px; left: 0; margin-left: -1px; background: var(--text); transition: left 1.1s var(--ease); }
+.adetail__tl-labels { position: relative; display: flex; justify-content: space-between; margin-top: 7px; font-size: 11.5px; color: var(--muted); height: 14px; }
+.adetail__tl-labels span:nth-child(2) { position: absolute; transform: translateX(-50%); font-weight: 700; color: var(--text); }
+.adetail__tl-labels span:nth-child(2) { opacity: 0; animation: adetailFade .3s .9s var(--ease) forwards; }
+@keyframes adetailFade { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .adetail__ring .fg, .adetail__fill, .adetail__today { transition: none; }
+  .adetail__list, .adetail__tl-labels span:nth-child(2) { animation: none; opacity: 1; }
+}
+
+.adetail__state { color: color-mix(in srgb, var(--urg) 62%, #0d1b2a); }
+@media (max-width: 760px) { .adetail { top: 22px; } }
+.adetail__stacklbl { white-space: nowrap; min-width: 0; }
+.adetail__stacklbl span { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  /* La ficha entra de abajo arriba, igual que la hoja (sin desplazamiento lateral) */
+  .adetail { transform: translateY(18px); opacity: 0; transition: transform .3s var(--ease), opacity .22s var(--ease); }
+  .adetail.is-in { transform: none; opacity: 1; }
+  /* Más aire entre la etiqueta y la línea de la pestaña activa */
+  .mtabs__btn.is-active::before { bottom: -5px; }
+}
+.trv-back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 0 -4px; padding: 4px; border: 0; background: transparent; color: var(--text-2); font: 600 12.5px var(--font-main); cursor: pointer; }
+.trv-back:hover { color: var(--accent); }
+.trv-back calcite-icon { --calcite-icon-size: 14px; }
+
+/* Opinión: más fácil de completar */
+.fb__hint { display: block; padding: 0 18px 10px; font-size: 12px; color: var(--text-2); text-align: center; }
+.fb__send:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.4); }
+@media (max-width: 760px) {
+  /* Hoja de media pantalla: todo a la vista, con objetivos táctiles amplios */
+  .fb { display: flex; flex-direction: column; height: 50%; max-height: 50%; clip-path: none; }
+  .fb__head { flex: none; }
+  .fb__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .fb__more { grid-template-rows: 1fr; }
+  .fb__more > div { padding-bottom: 16px; }
+  .fb:not(.is-rated) .fb__more { opacity: .55; }
+  .fb-face { min-height: 64px; }
+  .fb-cat { min-height: 38px; padding: 8px 12px; font-size: 13px; }
+  .fb__text { font-size: 16px; min-height: 84px; }
+  .fb__foot.is-pinned { flex: none; padding: 10px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  .fb.is-done .fb__foot { display: none; }
+  .fb__send { min-height: 44px; flex: 1; justify-content: center; }
+  .fb__foot { flex-wrap: wrap; }
+  .fb__note { order: 2; width: 100%; text-align: center; }
+  .fb.is-done { height: auto; }
+}
+
+/* Filtros: subgrupos de «Cuándo» y campos de fecha claros */
+.ff__sub { display: block; margin: 10px 0 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.side-panel .srch__dates input.ff__date {
+  position: relative; color-scheme: light; cursor: pointer; padding-right: 36px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230fb894' stroke-width='2'%3E%3Crect x='3' y='5' width='18' height='16'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E") no-repeat right 10px center;
+}
+/* El indicador nativo cubre todo el campo: se abre el calendario al pulsar en cualquier parte */
+.srch__dates input.ff__date::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer; }
+.srch__day input.ff__date { flex: 1; }
+/* Dónde: seis niveles en dos filas de tres cuando falta anchura */
+@media (max-width: 760px) {
+  .ff .an-field .seg:has(> button:nth-child(6)) { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+  .ff .an-field .seg:has(> button:nth-child(6)) button { border-left: 1px solid var(--line-2); border-top: 1px solid var(--line-2); margin: -1px 0 0 -1px; }
+}
+.trv-backbar:empty { display: none; }
+.trv-backbar { margin: -2px 0 8px; }
+.trv-backbar .trv-back { margin: 0 0 0 -4px; padding: 6px 4px; font-size: 13px; }
+.trv-backbar .trv-back calcite-icon { --calcite-icon-size: 16px; }
+@media (max-width: 760px) {
+  /* Cinco pestañas: la destacada más compacta para que «Descubre» quepa entera */
+  .mtabs__btn--cta { gap: 5px; padding: 0 7px; margin-right: 4px; }
+  .mtabs__btn--cta .mtabs__lbl { font-size: 12px; }
+  .mtabs__btn--cta .mtabs__ico calcite-icon { --calcite-icon-size: 18px; }
+}
+
+/* =========================================================================
+   MÓVIL · tarjetas de cabecera de Descubre y El tiempo, más compactas
+   ========================================================================= */
+@media (max-width: 760px) {
+  .disc-hero { padding: 12px 12px 11px; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+  .disc-hero__kicker { font-size: 9.5px; letter-spacing: .1em; }
+  .disc-hero__lead { gap: 8px; align-items: center; margin-top: 4px; }
+  .disc-hero__num { font-size: 36px; margin-top: 0; }
+  .disc-hero__lbl { font-size: 12px; }
+  .disc-hero__wx { padding: 4px 8px 4px 4px; gap: 4px; }
+  .disc-hero__wx.is-loading { width: 96px; height: 44px; }
+  .disc-hero__wxic svg { width: 30px; height: 30px; }
+  .disc-hero__wxtxt strong { font-size: 16px; }
+  .disc-hero__wxtxt small { font-size: 10px; }
+  .disc-hero__wxtxt em { font-size: 10px; max-width: 104px; }
+  .disc-hero__facts { gap: 4px; margin-top: 8px; }
+  .disc-hero__facts span { padding: 5px 8px; }
+  .disc-hero__facts strong { font-size: 14px; }
+  .disc-hero__facts small { font-size: 10px; }
+  .disc-hero__tip { margin-top: 7px; font-size: 11.5px; }
+  .disc-hero__tip calcite-icon { --calcite-icon-size: 14px; }
+
+  .wx__now { grid-template-columns: 56px 1fr; gap: 10px; padding: 10px 12px; }
+  .wx__icon svg { width: 52px; height: 52px; }
+  .wx__when { font-size: 10px; }
+  .wx__temp { font-size: 34px; }
+  .wx__desc { font-size: 13px; }
+}

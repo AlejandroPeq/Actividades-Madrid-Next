@@ -71,6 +71,12 @@ function countUp(node, to, ms = 900) {
 
 /** Abre la ficha de una actividad (por OBJECTID de la capa). */
 export async function openActivityCard(ctx, oid, { fly = false, group = null } = {}) {
+  // Móvil: sin fichas flotantes sobre la escena; la ficha se abre en el panel
+  if (ctx.isMobile?.()) {
+    closeCard();
+    const { showActivityDetail } = await import("./detail.js");
+    return showActivityDetail(ctx, oid, { group });
+  }
   ensureDom();
   const data = await getAnalysisData(ctx);
   const r = data.byOid.get(oid);
@@ -260,7 +266,7 @@ function setPinned(ctx, on) {
 }
 
 function closeCard() {
-  if (!card) return;
+  if (!card || card.hidden) return;
   card.classList.remove("is-pending");
   card.hidden = true;
   link.style.display = "none";
@@ -323,7 +329,13 @@ function bindCard(ctx) {
     const hit = await ctx.view.hitTest(e, { include: [layer] });
     const g = hit.results.find((x) => x.graphic?.layer === layer)?.graphic;
     const grp = g && groupByGid(g.attributes[layer.objectIdField]);
+    if (grp && ctx.isMobile?.()) {
+      // Móvil: la actividad (y las demás del punto) se ven en el panel de Buscar
+      const { showActivityDetail } = await import("./detail.js");
+      return showActivityDetail(ctx, grp.rows[0].oid, { group: grp.rows.map((r) => r.oid), panel: "search", listOpen: grp.n > 1 && grp.n <= 6 });
+    }
     if (grp) { listOpen = grp.n > 1 && grp.n <= 6; return openActivityCard(ctx, grp.rows[0].oid, { group: grp.rows.map((r) => r.oid) }); }
+    if (ctx.isMobile?.()) return;
     if (current && !pinned) { closeCard(); ctx.highlightActivities?.([]); }
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && current) closeCard(); });

@@ -273,8 +273,11 @@ export async function mount(root, ctx) {
   // ------------------------------------------------ Zona visible de la escena
   // Con el control activado, todo Descubre (planes rápidos, IA, preguntas y
   // ruta) se limita a la zona que se está viendo y sale desde su centro.
-  let useZone = true;
-  try { useZone = localStorage.getItem("amv:discZone") !== "0"; } catch { /* modo privado */ }
+  // Por defecto: activado en escritorio y desactivado en móvil (la vista es pequeña);
+  // cada dispositivo recuerda su propia elección
+  const ZONE_KEY = ctx.isMobile?.() ? "amv:discZoneM" : "amv:discZone";
+  let useZone = !ctx.isMobile?.();
+  try { const v = localStorage.getItem(ZONE_KEY); if (v != null) useZone = v !== "0"; } catch { /* modo privado */ }
   let zone = null;
   const [Point, containsOperator] = await $arcgis.import(["@arcgis/core/geometry/Point.js", "@arcgis/core/geometry/operators/containsOperator.js"]);
   /** Centro de la vista y radio útil (km): según la altura de la cámara y lo que cabe en pantalla. */
@@ -545,7 +548,7 @@ export async function mount(root, ctx) {
     };
     zsw.addEventListener("click", () => {
       useZone = !useZone;
-      try { localStorage.setItem("amv:discZone", useZone ? "1" : "0"); } catch { /* modo privado */ }
+      try { localStorage.setItem(ZONE_KEY, useZone ? "1" : "0"); } catch { /* modo privado */ }
       refreshZone();
     });
     // Al detenerse la cámara, la zona se actualiza (sólo mientras la portada está a la vista)
