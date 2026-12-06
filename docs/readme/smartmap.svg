@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" width="480" height="270" role="img" aria-label="Smart Mapping e Indicadores: columnas 3D, zonas y la malla de Red Viva">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="30%" r="90%"><stop offset="0" stop-color="#12203a"/><stop offset="1" stop-color="#060a12"/></radialGradient>
+    <linearGradient id="col" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3CF2C4"/><stop offset="1" stop-color="#6E9BFF"/></linearGradient>
+    <style>
+      .t{font-family:"Segoe UI",Inter,Helvetica,Arial,sans-serif}
+      .c{transform-box:fill-box;transform-origin:bottom;animation:grow 6s cubic-bezier(.2,.8,.2,1) infinite;animation-delay:calc(var(--k) * .12s)}
+      @keyframes grow{0%{transform:scaleY(0)}25%,85%{transform:scaleY(1)}100%{transform:scaleY(0)}}
+      .mesh path{fill:none;stroke:#3CF2C4;stroke-width:1;stroke-opacity:.55}
+      .mesh{animation:breathe 4s ease-in-out infinite;transform-origin:360px 190px}
+      @keyframes breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.18)}}
+      .n{fill:#cffff2;animation:tw 3s infinite;animation-delay:calc(var(--k) * .3s)}
+      @keyframes tw{0%,100%{opacity:.4}50%{opacity:1}}
+      .kpi{animation:kpi 6s infinite}@keyframes kpi{0%,10%{opacity:0}20%,90%{opacity:1}100%{opacity:0}}
+    </style>
+  </defs>
+  <rect width="480" height="270" rx="16" fill="url(#bg)"/>
+  <!-- plano isométrico con columnas -->
+  <path d="M30 200 L130 150 L230 200 L130 250 Z" fill="#0f1a2e" stroke="#3CF2C4" stroke-opacity=".2"/>
+  <g>
+    <g class="c" style="--k:0"><path d="M80 200 l12 -6 l12 6 v-60 l-12 -6 l-12 6z" fill="url(#col)" opacity=".9"/></g>
+    <g class="c" style="--k:1"><path d="M110 186 l12 -6 l12 6 v-90 l-12 -6 l-12 6z" fill="url(#col)"/></g>
+    <g class="c" style="--k:2"><path d="M140 200 l12 -6 l12 6 v-46 l-12 -6 l-12 6z" fill="url(#col)" opacity=".85"/></g>
+    <g class="c" style="--k:3"><path d="M110 214 l12 -6 l12 6 v-34 l-12 -6 l-12 6z" fill="url(#col)" opacity=".8"/></g>
+    <g class="c" style="--k:4"><path d="M168 214 l12 -6 l12 6 v-70 l-12 -6 l-12 6z" fill="url(#col)"/></g>
+    <g class="c" style="--k:5"><path d="M140 228 l12 -6 l12 6 v-26 l-12 -6 l-12 6z" fill="url(#col)" opacity=".7"/></g>
+  </g>
+  <text class="t" x="56" y="262" font-size="10" fill="#8ea2bf">Columnas 3D · zonas · calor</text>
+  <!-- Red Viva -->
+  <g class="mesh">
+    <path d="M270 200 L300 186 L330 176 L360 150 L390 170 L420 184 L450 196"/>
+    <path d="M270 214 L300 204 L330 190 L360 172 L390 186 L420 200 L450 212"/>
+    <path d="M270 228 L300 220 L330 210 L360 196 L390 206 L420 216 L450 226"/>
+    <path d="M300 186 L300 220 M330 176 L330 210 M360 150 L360 196 M390 170 L390 206 M420 184 L420 216"/>
+  </g>
+  <circle class="n" cx="360" cy="150" r="3" style="--k:0"/><circle class="n" cx="330" cy="176" r="2.4" style="--k:1"/><circle class="n" cx="390" cy="170" r="2.4" style="--k:2"/><circle class="n" cx="300" cy="186" r="2" style="--k:3"/><circle class="n" cx="420" cy="184" r="2" style="--k:4"/>
+  <text class="t" x="318" y="262" font-size="10" fill="#8ea2bf">Red Viva · dónde se concentran</text>
+  <!-- indicadores -->
+  <g class="t kpi">
+    <rect x="262" y="26" width="196" height="88" rx="6" fill="#fff"/>
+    <text x="276" y="48" font-size="9" letter-spacing="1.5" fill="#6b7785" font-weight="700">INDICADORES</text>
+    <text x="276" y="80" font-size="26" font-weight="700" fill="#0d1b2a">2.898</text><text x="276" y="98" font-size="10" fill="#6b7785">actividades filtradas</text>
+    <rect x="374" y="64" width="10" height="36" fill="#3CF2C4"/><rect x="388" y="74" width="10" height="26" fill="#6E9BFF"/><rect x="402" y="58" width="10" height="42" fill="#3CF2C4"/><rect x="416" y="82" width="10" height="18" fill="#6E9BFF"/><rect x="430" y="70" width="10" height="30" fill="#3CF2C4"/>
+  </g>
+</svg>

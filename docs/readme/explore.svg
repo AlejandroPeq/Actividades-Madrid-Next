@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" width="480" height="270" role="img" aria-label="Buscar, filtros comunes y calendario: los resultados se reflejan en la escena">
+  <defs>
+    <radialGradient id="bg" cx="40%" cy="30%" r="90%"><stop offset="0" stop-color="#12203a"/><stop offset="1" stop-color="#060a12"/></radialGradient>
+    <style>
+      .t{font-family:"Segoe UI",Inter,Helvetica,Arial,sans-serif}
+      .type{animation:type 8s steps(16) infinite}
+      @keyframes type{0%,5%{clip-path:inset(0 100% 0 0)}30%,92%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 100% 0 0)}}
+      .caret{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+      .res{opacity:0;animation:res 8s infinite}.r2{animation-delay:.25s}.r3{animation-delay:.5s}
+      @keyframes res{0%,32%{opacity:0;transform:translateY(6px)}38%,92%{opacity:1;transform:none}100%{opacity:0}}
+      .tag{opacity:0;animation:res 8s infinite;animation-delay:.6s}
+      .dot{fill:#3b4b66;transform-box:fill-box;transform-origin:center;animation:dot 8s infinite}
+      .hit{animation-name:hit}
+      @keyframes dot{0%,100%{opacity:.6}}
+      @keyframes hit{0%,36%{fill:#3b4b66;transform:scale(1)}44%,92%{fill:#3CF2C4;transform:scale(1.6)}100%{fill:#3b4b66}}
+      .cell{animation:cell 4s infinite;animation-delay:calc(var(--k) * .12s)}
+      @keyframes cell{0%,100%{fill-opacity:.15}40%{fill-opacity:.85}}
+    </style>
+  </defs>
+  <rect width="480" height="270" rx="16" fill="url(#bg)"/>
+  <!-- panel de búsqueda -->
+  <g class="t">
+    <rect x="20" y="22" width="200" height="226" rx="6" fill="#fff"/>
+    <rect x="32" y="36" width="176" height="30" fill="#fff" stroke="#0fb894"/>
+    <text x="42" y="56" font-size="12" fill="#0d1b2a" class="type">concierto gratis</text>
+    <rect x="148" y="44" width="1.5" height="15" fill="#0d1b2a" class="caret"/>
+    <g class="tag"><rect x="32" y="74" width="54" height="18" fill="#e9fbf5" stroke="#0fb894"/><text x="59" y="87" font-size="9" fill="#0d1b2a" text-anchor="middle" font-weight="600">Centro</text>
+    <rect x="90" y="74" width="54" height="18" fill="#e9fbf5" stroke="#0fb894"/><text x="117" y="87" font-size="9" fill="#0d1b2a" text-anchor="middle" font-weight="600">Gratis</text>
+    <rect x="148" y="74" width="60" height="18" fill="#e9fbf5" stroke="#0fb894"/><text x="178" y="87" font-size="9" fill="#0d1b2a" text-anchor="middle" font-weight="600">Este finde</text></g>
+    <g class="res"><rect x="32" y="102" width="176" height="40" fill="#fff" stroke="#e3e8ef"/><rect x="32" y="102" width="4" height="40" fill="#FF5577"/><rect x="44" y="112" width="110" height="7" fill="#0d1b2a" opacity=".8"/><rect x="44" y="126" width="80" height="5" fill="#9aa6b4"/></g>
+    <g class="res r2"><rect x="32" y="148" width="176" height="40" fill="#fff" stroke="#e3e8ef"/><rect x="32" y="148" width="4" height="40" fill="#3CF2C4"/><rect x="44" y="158" width="96" height="7" fill="#0d1b2a" opacity=".8"/><rect x="44" y="172" width="70" height="5" fill="#9aa6b4"/></g>
+    <g class="res r3"><rect x="32" y="194" width="176" height="40" fill="#fff" stroke="#e3e8ef"/><rect x="32" y="194" width="4" height="40" fill="#6E9BFF"/><rect x="44" y="204" width="120" height="7" fill="#0d1b2a" opacity=".8"/><rect x="44" y="218" width="60" height="5" fill="#9aa6b4"/></g>
+  </g>
+  <!-- escena con marcadores -->
+  <g>
+    <circle class="dot" cx="270" cy="70" r="4"/><circle class="dot hit" cx="300" cy="110" r="4"/><circle class="dot" cx="340" cy="60" r="4"/><circle class="dot hit" cx="360" cy="130" r="4"/>
+    <circle class="dot" cx="400" cy="90" r="4"/><circle class="dot" cx="430" cy="140" r="4"/><circle class="dot hit" cx="320" cy="160" r="4"/><circle class="dot" cx="270" cy="150" r="4"/><circle class="dot" cx="410" cy="50" r="4"/>
+    <rect x="286" y="96" width="92" height="80" fill="none" stroke="#3CF2C4" stroke-dasharray="4 4" class="tag"/>
+  </g>
+  <!-- calendario de calor -->
+  <g transform="translate(250 196)">
+    <rect x="0" y="0" width="12" height="12" fill="#3CF2C4" class="cell" style="--k:0"/><rect x="15" y="0" width="12" height="12" fill="#3CF2C4" class="cell" style="--k:1"/><rect x="30" y="0" width="12" height="12" fill="#6E9BFF" class="cell" style="--k:2"/><rect x="45" y="0" width="12" height="12" fill="#3CF2C4" class="cell" style="--k:3"/><rect x="60" y="0" width="12" height="12" fill="#6E9BFF" class="cell" style="--k:4"/><rect x="75" y="0" width="12" height="12" fill="#3CF2C4" class="cell" style="--k:5"/><rect x="90" y="0" width="12" height="12" fill="#3CF2C4" class="cell" style="--k:6"/>
+    <rect x="0" y="15" width="12" height="12" fill="#6E9BFF" class="cell" style="--k:7"/><rect x="15" y="15" width="12" height="12" fill="#3CF2C4" class="cell" style="--k:8"/><rect x="30" y="15" width="12" height="12" fill="#3CF2C4" class="cell" style="--k:9"/><rect x="45" y="15" width="12" height="12" fill="#6E9BFF" class="cell" style="--k:10"/><rect x="60" y="15" width="12" height="12" fill="#3CF2C4" class="cell" style="--k:11"/><rect x="75" y="15" width="12" height="12" fill="#6E9BFF" class="cell" style="--k:12"/><rect x="90" y="15" width="12" height="12" fill="#3CF2C4" class="cell" style="--k:13"/>
+    <text class="t" x="0" y="48" font-size="10" fill="#8ea2bf">Calendario · el mes que brilla</text>
+  </g>
+</svg>

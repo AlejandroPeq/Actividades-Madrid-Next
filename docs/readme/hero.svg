@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="Actividades Madrid · visor 3D de la agenda cultural de la ciudad">
+  <defs>
+    <radialGradient id="bg" cx="70%" cy="35%" r="85%"><stop offset="0" stop-color="#13223d"/><stop offset=".55" stop-color="#0a1222"/><stop offset="1" stop-color="#05080e"/></radialGradient>
+    <linearGradient id="route" x1="0" x2="1"><stop offset="0" stop-color="#3CF2C4"/><stop offset="1" stop-color="#6E9BFF"/></linearGradient>
+    <linearGradient id="mk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A8AFF"/><stop offset="1" stop-color="#4673F0"/></linearGradient>
+    <linearGradient id="fade" x1="0" x2="1"><stop offset="0" stop-color="#05080e" stop-opacity=".95"/><stop offset=".45" stop-color="#05080e" stop-opacity=".55"/><stop offset=".7" stop-color="#05080e" stop-opacity="0"/></linearGradient>
+    <style>
+      .t{font-family:"Segoe UI",Inter,Helvetica,Arial,sans-serif}
+      .grid path{stroke:#3CF2C4;stroke-opacity:.08;stroke-width:1;fill:none}
+      .b-top{fill:#1b2b4a}.b-l{fill:#111c33}.b-r{fill:#0c1528}
+      .ring{fill:none;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:ring 2.6s ease-out infinite}
+      .r2{animation-delay:.9s}.r3{animation-delay:1.7s}.r4{animation-delay:.4s}.r5{animation-delay:2.1s}
+      @keyframes ring{0%{transform:scale(.3);opacity:1}100%{transform:scale(2.6);opacity:0}}
+      .beam{transform-box:fill-box;transform-origin:bottom;animation:beam 3s ease-in-out infinite}
+      @keyframes beam{0%,100%{opacity:.55}50%{opacity:1}}
+      .route{fill:none;stroke:url(#route);stroke-width:4;stroke-linecap:round;stroke-dasharray:14 10;animation:dash 1.6s linear infinite}
+      @keyframes dash{to{stroke-dashoffset:-48}}
+      .spark{animation:spark 6s linear infinite}
+      @keyframes spark{0%{offset-distance:0%}100%{offset-distance:100%}}
+      .chip{animation:chip 6s ease-in-out infinite}
+      @keyframes chip{0%,100%{opacity:.75}50%{opacity:1}}
+    </style>
+  </defs>
+  <rect width="1200" height="440" fill="url(#bg)"/>
+  <g class="grid">
+    <path d="M520 440 L760 120 M640 440 L820 120 M760 440 L880 120 M880 440 L940 120 M1000 440 L1000 120 M1120 440 L1060 120 M1240 440 L1120 120 M400 440 L700 120"/>
+    <path d="M560 400 H1200 M600 340 H1200 M640 290 H1200 M680 248 H1200 M710 212 H1200 M735 182 H1200 M755 158 H1200"/>
+  </g>
+  <!-- ciudad isométrica -->
+  <g>
+    <path class="b-top" d="M780 250 l40 -22 l40 22 l-40 22z"/><path class="b-l" d="M780 250 v70 l40 22 v-70z"/><path class="b-r" d="M860 250 v70 l-40 22 v-70z"/>
+    <path class="b-top" d="M880 200 l34 -19 l34 19 l-34 19z"/><path class="b-l" d="M880 200 v130 l34 19 v-130z"/><path class="b-r" d="M948 200 v130 l-34 19 v-130z"/>
+    <path class="b-top" d="M970 262 l46 -26 l46 26 l-46 26z"/><path class="b-l" d="M970 262 v54 l46 26 v-54z"/><path class="b-r" d="M1062 262 v54 l-46 26 v-54z"/>
+    <path class="b-top" d="M1060 170 l30 -17 l30 17 l-30 17z"/><path class="b-l" d="M1060 170 v150 l30 17 v-150z"/><path class="b-r" d="M1120 170 v150 l-30 17 v-150z"/>
+    <path class="b-top" d="M700 300 l36 -20 l36 20 l-36 20z"/><path class="b-l" d="M700 300 v40 l36 20 v-40z"/><path class="b-r" d="M772 300 v40 l-36 20 v-40z"/>
+    <path class="b-top" d="M1110 300 l40 -22 l40 22 l-40 22z"/><path class="b-l" d="M1110 300 v44 l40 22 v-44z"/><path class="b-r" d="M1190 300 v44 l-40 22 v-44z"/>
+  </g>
+  <!-- ruta de Descubre -->
+  <path id="rt" class="route" d="M735 372 C 800 360, 820 300, 900 352 S 1010 380, 1050 330 S 1120 300, 1150 345"/>
+  <circle r="6" fill="#fff" class="spark" style="offset-path:path('M735 372 C 800 360, 820 300, 900 352 S 1010 380, 1050 330 S 1120 300, 1150 345')"/>
+  <!-- balizas de actividades -->
+  <g>
+    <rect class="beam" x="818" y="196" width="4" height="54" fill="#FF5577" opacity=".8"/><circle cx="820" cy="196" r="7" fill="#FF5577"/><circle class="ring" cx="820" cy="196" r="9" stroke="#FF5577"/>
+    <rect class="beam" x="912" y="130" width="4" height="70" fill="#3CF2C4"/><circle cx="914" cy="130" r="7" fill="#3CF2C4"/><circle class="ring r2" cx="914" cy="130" r="9" stroke="#3CF2C4"/>
+    <rect class="beam" x="1014" y="206" width="4" height="56" fill="#FFC857"/><circle cx="1016" cy="206" r="7" fill="#FFC857"/><circle class="ring r3" cx="1016" cy="206" r="9" stroke="#FFC857"/>
+    <rect class="beam" x="1088" y="100" width="4" height="70" fill="#6E9BFF"/><circle cx="1090" cy="100" r="7" fill="#6E9BFF"/><circle class="ring r4" cx="1090" cy="100" r="9" stroke="#6E9BFF"/>
+    <rect class="beam" x="734" y="250" width="4" height="50" fill="#3CF2C4"/><circle cx="736" cy="250" r="7" fill="#3CF2C4"/><circle class="ring r5" cx="736" cy="250" r="9" stroke="#3CF2C4"/>
+  </g>
+  <rect width="1200" height="440" fill="url(#fade)"/>
+  <!-- logotipo y título -->
+  <g transform="translate(70 92) scale(1.05)">
+    <path d="M23.5 32 L39.5 47.5 L23.5 61.5 L7.5 47.5 Z" fill="#232C86"/><path d="M7 19 L21.5 6 L21.5 31 L7 45 Z" fill="#3F5BE6"/><path d="M24.6 5.5 L59.6 36.5 L59.6 62.5 L24.6 29.5 Z" fill="url(#mk)"/><path d="M62.6 35 L77 22 L77 47.5 L62.6 62.5 Z" fill="#6E9BFF"/><path d="M61 4 L77 18 L61 32 L45 18 Z" fill="#3CF2C4"/>
+  </g>
+  <text class="t" x="70" y="210" fill="#fff" font-size="54" font-weight="700">Actividades <tspan fill="#3CF2C4">Madrid</tspan></text>
+  <text class="t" x="72" y="252" fill="#b8c6dc" font-size="21">La agenda cultural de la ciudad, en un visor 3D</text>
+  <g class="t chip" font-size="14" font-weight="600">
+    <rect x="70" y="290" width="128" height="34" rx="17" fill="none" stroke="#3CF2C4" stroke-opacity=".6"/><text x="134" y="312" fill="#3CF2C4" text-anchor="middle">Descubre</text>
+    <rect x="208" y="290" width="104" height="34" rx="17" fill="none" stroke="#6E9BFF" stroke-opacity=".6"/><text x="260" y="312" fill="#6E9BFF" text-anchor="middle">Explora</text>
+    <rect x="322" y="290" width="104" height="34" rx="17" fill="none" stroke="#3CF2C4" stroke-opacity=".6"/><text x="374" y="312" fill="#3CF2C4" text-anchor="middle">Analiza</text>
+    <rect x="436" y="290" width="104" height="34" rx="17" fill="none" stroke="#6E9BFF" stroke-opacity=".6"/><text x="488" y="312" fill="#6E9BFF" text-anchor="middle">Llega</text>
+  </g>
+  <text class="t" x="72" y="390" fill="#5d6f8a" font-size="13" letter-spacing="2">ARCGIS MAPS SDK FOR JAVASCRIPT · ESCENA WEB 3D · DATOS ABIERTOS</text>
+</svg>

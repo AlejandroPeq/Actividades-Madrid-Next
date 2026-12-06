@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" width="1000" height="360" role="img" aria-label="De dónde salen los datos y qué hace el visor con ellos">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="80%"><stop offset="0" stop-color="#101c33"/><stop offset="1" stop-color="#05080e"/></radialGradient>
+    <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#3CF2C4"/><stop offset="1" stop-color="#6E9BFF"/></linearGradient>
+    <linearGradient id="mk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A8AFF"/><stop offset="1" stop-color="#4673F0"/></linearGradient>
+    <style>
+      .t{font-family:"Segoe UI",Inter,Helvetica,Arial,sans-serif}
+      .src rect{fill:#0d1730;stroke:#3CF2C4;stroke-opacity:.35}
+      .out rect{fill:#0d1730;stroke:#6E9BFF;stroke-opacity:.4}
+      .lnk{fill:none;stroke:url(#g);stroke-width:1.6;stroke-opacity:.35}
+      .flow{fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:6 120;animation:flow 3s linear infinite}
+      .f2{animation-delay:-.6s}.f3{animation-delay:-1.2s}.f4{animation-delay:-1.8s}.f5{animation-delay:-2.4s}
+      @keyframes flow{to{stroke-dashoffset:-126}}
+      .core{transform-origin:500px 180px;animation:core 4s ease-in-out infinite}
+      @keyframes core{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+      .halo{fill:none;stroke:#3CF2C4;stroke-opacity:.5;transform-origin:500px 180px;animation:halo 3s ease-out infinite}
+      @keyframes halo{0%{transform:scale(.9);opacity:.8}100%{transform:scale(1.25);opacity:0}}
+    </style>
+  </defs>
+  <rect width="1000" height="360" rx="18" fill="url(#bg)"/>
+  <text class="t" x="40" y="40" font-size="12" letter-spacing="2" fill="#3CF2C4" font-weight="700">FUENTES</text>
+  <text class="t" x="960" y="40" font-size="12" letter-spacing="2" fill="#6E9BFF" font-weight="700" text-anchor="end">LO QUE VES</text>
+  <!-- enlaces -->
+  <g>
+    <path class="lnk" d="M262 78 C 350 78, 380 180, 420 180"/><path class="lnk" d="M262 138 C 350 138, 380 180, 420 180"/><path class="lnk" d="M262 198 C 350 198, 380 180, 420 180"/><path class="lnk" d="M262 258 C 350 258, 380 180, 420 180"/><path class="lnk" d="M262 318 C 350 318, 380 180, 420 180"/>
+    <path class="flow" d="M262 78 C 350 78, 380 180, 420 180"/><path class="flow f2" d="M262 138 C 350 138, 380 180, 420 180"/><path class="flow f3" d="M262 198 C 350 198, 380 180, 420 180"/><path class="flow f4" d="M262 258 C 350 258, 380 180, 420 180"/><path class="flow f5" d="M262 318 C 350 318, 380 180, 420 180"/>
+    <path class="lnk" d="M580 180 C 620 180, 650 78, 738 78"/><path class="lnk" d="M580 180 C 620 180, 650 138, 738 138"/><path class="lnk" d="M580 180 C 620 180, 650 198, 738 198"/><path class="lnk" d="M580 180 C 620 180, 650 258, 738 258"/><path class="lnk" d="M580 180 C 620 180, 650 318, 738 318"/>
+    <path class="flow f3" d="M580 180 C 620 180, 650 78, 738 78"/><path class="flow" d="M580 180 C 620 180, 650 138, 738 138"/><path class="flow f4" d="M580 180 C 620 180, 650 198, 738 198"/><path class="flow f2" d="M580 180 C 620 180, 650 258, 738 258"/><path class="flow f5" d="M580 180 C 620 180, 650 318, 738 318"/>
+  </g>
+  <!-- fuentes -->
+  <g class="t src">
+    <rect x="40" y="56" width="222" height="44" rx="8"/><text x="56" y="75" font-size="13" font-weight="700" fill="#fff">Ayuntamiento de Madrid</text><text x="56" y="91" font-size="10.5" fill="#8ea2bf">Agenda de actividades · datos abiertos</text>
+    <rect x="40" y="116" width="222" height="44" rx="8"/><text x="56" y="135" font-size="13" font-weight="700" fill="#fff">Límites administrativos</text><text x="56" y="151" font-size="10.5" fill="#8ea2bf">Distritos, barrios y secciones</text>
+    <rect x="40" y="176" width="222" height="44" rx="8"/><text x="56" y="195" font-size="13" font-weight="700" fill="#fff">Consorcio de Transportes</text><text x="56" y="211" font-size="10.5" fill="#8ea2bf">Metro, Cercanías, EMT, BiciMAD</text>
+    <rect x="40" y="236" width="222" height="44" rx="8"/><text x="56" y="255" font-size="13" font-weight="700" fill="#fff">Escena web de ArcGIS</text><text x="56" y="271" font-size="10.5" fill="#8ea2bf">Edificios 3D, terreno y callejero</text>
+    <rect x="40" y="296" width="222" height="44" rx="8"/><text x="56" y="315" font-size="13" font-weight="700" fill="#fff">AEMET · Open-Meteo</text><text x="56" y="331" font-size="10.5" fill="#8ea2bf">Tiempo actual y previsión</text>
+  </g>
+  <!-- núcleo -->
+  <circle class="halo" cx="500" cy="180" r="84"/>
+  <g class="core">
+    <circle cx="500" cy="180" r="80" fill="#0a1426" stroke="url(#g)" stroke-width="2"/>
+    <g transform="translate(466 128) scale(.9)"><path d="M23.5 32 L39.5 47.5 L23.5 61.5 L7.5 47.5 Z" fill="#232C86"/><path d="M7 19 L21.5 6 L21.5 31 L7 45 Z" fill="#3F5BE6"/><path d="M24.6 5.5 L59.6 36.5 L59.6 62.5 L24.6 29.5 Z" fill="url(#mk)"/><path d="M62.6 35 L77 22 L77 47.5 L62.6 62.5 Z" fill="#6E9BFF"/><path d="M61 4 L77 18 L61 32 L45 18 Z" fill="#3CF2C4"/></g>
+    <text class="t" x="500" y="208" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">Visor 3D</text>
+    <text class="t" x="500" y="225" font-size="10" fill="#8ea2bf" text-anchor="middle">en el navegador</text>
+  </g>
+  <!-- resultados -->
+  <g class="t out">
+    <rect x="738" y="56" width="222" height="44" rx="8"/><text x="754" y="75" font-size="13" font-weight="700" fill="#fff">Escena viva</text><text x="754" y="91" font-size="10.5" fill="#8ea2bf">Balizas por urgencia, tiempo real</text>
+    <rect x="738" y="116" width="222" height="44" rx="8"/><text x="754" y="135" font-size="13" font-weight="700" fill="#fff">Planes y rutas</text><text x="754" y="151" font-size="10.5" fill="#8ea2bf">Descubre qué hacer</text>
+    <rect x="738" y="176" width="222" height="44" rx="8"/><text x="754" y="195" font-size="13" font-weight="700" fill="#fff">Búsqueda y agenda</text><text x="754" y="211" font-size="10.5" fill="#8ea2bf">Filtros comunes y calendario</text>
+    <rect x="738" y="236" width="222" height="44" rx="8"/><text x="754" y="255" font-size="13" font-weight="700" fill="#fff">Análisis</text><text x="754" y="271" font-size="10.5" fill="#8ea2bf">Indicadores y Smart Mapping</text>
+    <rect x="738" y="296" width="222" height="44" rx="8"/><text x="754" y="315" font-size="13" font-weight="700" fill="#fff">Cómo llegar</text><text x="754" y="331" font-size="10.5" fill="#8ea2bf">Medios, tiempos y transporte cercano</text>
+  </g>
+</svg>
