@@ -2937,3 +2937,8 @@ body.viewer .app-header { overflow-x: clip; overflow-y: visible; } /* sin desbor
 .trv-load2__steps li.is-done i { border-color: var(--accent-2); background: var(--accent-2); }
 .trv-load2__steps li.is-done i::after { content: ""; position: absolute; left: 3.5px; top: 1px; width: 3px; height: 7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 @media (prefers-reduced-motion: reduce) { .trv-load2 *, .trv-load2 *::before { animation: none !important; } .trv-load2__runner { display: none; } }
+
+/* Buscar: el contenido nunca ensancha el panel (sin scroll horizontal) */
+.srch { grid-template-columns: minmax(0, 1fr); }
+.srch > *, .ff, .ff__body > *, .an-filters__grid > * { min-width: 0; }
+.panel__body { overflow-x: hidden; }
