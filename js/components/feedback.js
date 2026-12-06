@@ -1,0 +1,174 @@
+/* =========================================================================
+   feedback.js — Opinión rápida sobre el visor
+   -------------------------------------------------------------------------
+   · Escritura en una VISTA PÚBLICA de un servicio alojado (sólo "añadir"),
+     configurada en conf.feedback (itemId o url). Modelo en
+     docs/feedback-modelo.md.
+   · Flujo en 10 segundos: valoración (5 caras animadas) → categoría y
+     comentario opcionales → enviar → confirmación animada.
+   · Anónimo: no se guarda ningún dato personal. Contexto técnico mínimo:
+     herramienta abierta, dispositivo, versión y el punto central de la
+     vista (si la capa es de puntos).
+   ========================================================================= */
+import { el, icon, toast } from "./dom.js";
+
+const FB = { layer: null, box: null, ctx: null, rating: 0, cat: null, sending: false };
+
+const FACES = [
+  { v: 1, label: "Muy mal", color: "#FF5577", mouth: "M9 17 Q12 13 15 17", brow: "M8 8.5 L10.5 9.5 M16 8.5 L13.5 9.5" },
+  { v: 2, label: "Mal", color: "#FF9A6B", mouth: "M9 16.5 Q12 14.5 15 16.5", brow: "" },
+  { v: 3, label: "Normal", color: "#FFC857", mouth: "M9 16 L15 16", brow: "" },
+  { v: 4, label: "Bien", color: "#3CF2C4", mouth: "M9 15 Q12 17.5 15 15", brow: "" },
+  { v: 5, label: "Me encanta", color: "#6E9BFF", mouth: "M8.5 14.5 Q12 19 15.5 14.5 Z", brow: "" },
+];
+const CATS = [
+  ["encontrar", "Encontrar actividades"], ["descubre", "Descubre"], ["mapa", "Mapa 3D"],
+  ["datos", "Datos"], ["rendimiento", "Rendimiento"], ["error", "Algo falla"], ["idea", "Una idea"],
+];
+
+const faceSvg = (f) => `<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">
+  <circle cx="12" cy="12" r="10.5" class="fb-face__bg"/>
+  <circle cx="9" cy="10.5" r="1.3" class="fb-face__eye"/><circle cx="15" cy="10.5" r="1.3" class="fb-face__eye"/>
+  ${f.brow ? `<path d="${f.brow}" class="fb-face__line"/>` : ""}
+  <path d="${f.mouth}" class="fb-face__line${f.v === 5 ? " is-fill" : ""}"/></svg>`;
+
+async function layer(ctx) {
+  if (FB.layer) return FB.layer;
+  const c = ctx.conf.feedback ?? {};
+  if (!c.itemId && !c.url) return null;
+  const FeatureLayer = await $arcgis.import("@arcgis/core/layers/FeatureLayer.js");
+  const l = c.itemId
+    ? new FeatureLayer({ portalItem: { id: c.itemId, portal: { url: ctx.conf.portal?.url } }, layerId: c.layerId ?? 0 })
+    : new FeatureLayer({ url: c.url });
+  await l.load();
+  FB.layer = l;
+  return l;
+}
+
+/** Atributos según los campos que existan realmente en la capa. */
+async function buildFeature(ctx, comment) {
+  const l = await layer(ctx);
+  const map = { rating: "puntuacion", category: "categoria", comment: "comentario", tool: "herramienta", device: "dispositivo", version: "version", screen: "pantalla", ...(ctx.conf.feedback?.fields ?? {}) };
+  const has = (n) => l.fields.some((f) => f.name.toLowerCase() === n.toLowerCase());
+  const len = (n) => l.fields.find((f) => f.name.toLowerCase() === n.toLowerCase())?.length ?? 255;
+  const values = {
+    rating: FB.rating,
+    category: FB.cat ?? "general",
+    comment: comment ? comment.slice(0, len(map.comment)) : null,
+    tool: ctx.app.activePanel ?? "escena",
+    device: ctx.isMobile() ? "movil" : "escritorio",
+    version: ctx.conf.app?.version ?? "",
+    screen: `${innerWidth}x${innerHeight}`,
+  };
+  const attributes = {};
+  for (const [k, v] of Object.entries(values)) if (map[k] && has(map[k]) && v != null) attributes[map[k]] = v;
+  const feature = { attributes };
+  if (l.geometryType === "point") feature.geometry = ctx.view.center.clone();
+  return { l, feature };
+}
+
+function close() {
+  if (!FB.box) return;
+  const b = FB.box;
+  b.classList.remove("is-in");
+  setTimeout(() => b.remove(), 260);
+  FB.box = null;
+}
+
+// Vista limpia: si se abre la ficha de una actividad, la opinión se cierra
+window.addEventListener("amv:overlay", (e) => { if (e.detail !== "feedback") close(); });
+
+export async function openFeedback(ctx) {
+  FB.ctx = ctx;
+  if (FB.box) return close();
+  window.dispatchEvent(new CustomEvent("amv:overlay", { detail: "feedback" }));
+  FB.rating = 0; FB.cat = null;
+  const configured = !!(ctx.conf.feedback?.itemId || ctx.conf.feedback?.url);
+
+  const box = el("section", "fb", null, { role: "dialog", "aria-label": "Tu opinión sobre el visor" });
+  const head = el("div", "fb__head");
+  const x = el("button", "fb__x", null, { type: "button", "aria-label": "Cerrar" });
+  x.append(icon("x"));
+  head.append(el("strong", null, "¿Qué te parece el visor?"), x);
+
+  const faces = el("div", "fb__faces", null, { role: "radiogroup", "aria-label": "Valoración" });
+  for (const f of FACES) {
+    const b = el("button", "fb-face", null, { type: "button", role: "radio", "aria-checked": "false", "aria-label": f.label, "data-v": f.v });
+    b.style.setProperty("--c", f.color);
+    b.innerHTML = faceSvg(f);
+    b.append(el("small", null, f.label));
+    faces.append(b);
+  }
+
+  // Detalle: se despliega al valorar
+  const more = el("div", "fb__more");
+  const inner = el("div");
+  const chips = el("div", "fb__cats", null, { role: "radiogroup", "aria-label": "Sobre qué" });
+  for (const [id, t] of CATS) chips.append(el("button", "fb-cat", t, { type: "button", "data-id": id, "aria-pressed": "false" }));
+  const ta = el("textarea", "fb__text", null, { rows: "3", maxlength: "1000", placeholder: "Cuéntanos más (opcional)", "aria-label": "Comentario" });
+  const counter = el("span", "fb__count", "0/1000");
+  const foot = el("div", "fb__foot");
+  const note = el("span", "fb__note", configured ? "Anónimo · sin datos personales" : "Modo de prueba: falta configurar el servicio");
+  const send = el("button", "fb__send", null, { type: "button" });
+  send.append(el("span", null, "Enviar"), icon("send"));
+  foot.append(note, send);
+  inner.append(el("span", "fb__label", "¿Sobre qué?"), chips, ta, counter, foot);
+  more.append(inner);
+
+  const done = el("div", "fb__done", null, { "aria-live": "polite" });
+  done.innerHTML = `<svg viewBox="0 0 52 52" width="64" height="64" aria-hidden="true"><circle cx="26" cy="26" r="23" class="fb-done__ring"/><path d="M15 27 l7 7 l15 -16" class="fb-done__check"/></svg>
+    ${Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg"></i>`).join("")}<strong>¡Gracias!</strong><span>Tu opinión nos ayuda a mejorar el visor.</span>`;
+
+  box.append(head, faces, more, done);
+  (document.getElementById("sceneContainer") ?? document.body).append(box);
+  FB.box = box;
+  requestAnimationFrame(() => box.classList.add("is-in"));
+
+  x.addEventListener("click", close);
+  box.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  faces.addEventListener("click", (e) => {
+    const b = e.target.closest(".fb-face");
+    if (!b) return;
+    FB.rating = Number(b.dataset.v);
+    faces.querySelectorAll(".fb-face").forEach((f) => { const on = f === b; f.setAttribute("aria-checked", String(on)); f.classList.toggle("is-on", on); });
+    box.style.setProperty("--c", b.style.getPropertyValue("--c"));
+    box.classList.add("is-rated");
+    if (!ctx.isMobile()) setTimeout(() => ta.focus({ preventScroll: true }), 300);
+  });
+  chips.addEventListener("click", (e) => {
+    const b = e.target.closest(".fb-cat");
+    if (!b) return;
+    FB.cat = FB.cat === b.dataset.id ? null : b.dataset.id;
+    chips.querySelectorAll(".fb-cat").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.id === FB.cat)));
+  });
+  ta.addEventListener("input", () => { counter.textContent = `${ta.value.length}/1000`; });
+  ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send.click(); });
+
+  send.addEventListener("click", async () => {
+    if (FB.sending || !FB.rating) return;
+    // Evita envíos repetidos seguidos
+    const last = Number(localStorage.getItem("amv:fbLast") || 0);
+    if (Date.now() - last < 20000) { toast("Ya hemos recibido tu opinión, ¡gracias!"); return close(); }
+    if (!configured) { box.classList.add("is-error"); setTimeout(() => box.classList.remove("is-error"), 500); toast("Configura feedback.itemId en conf.json para guardar las opiniones"); return; }
+    FB.sending = true;
+    box.classList.add("is-sending");
+    try {
+      const { l, feature } = await buildFeature(ctx, ta.value.trim());
+      const Graphic = await $arcgis.import("@arcgis/core/Graphic.js");
+      const res = await l.applyEdits({ addFeatures: [new Graphic(feature)] });
+      const r = res.addFeatureResults?.[0];
+      if (!r || r.error) throw new Error(r?.error?.message ?? "No se pudo guardar");
+      try { localStorage.setItem("amv:fbLast", String(Date.now())); } catch { /* modo privado */ }
+      box.classList.add("is-done");
+      setTimeout(close, 2600);
+    } catch (err) {
+      console.error("[feedback]", err);
+      box.classList.add("is-error");
+      setTimeout(() => box.classList.remove("is-error"), 500);
+      toast("No se pudo enviar tu opinión. Inténtalo de nuevo.");
+    } finally {
+      FB.sending = false;
+      box.classList.remove("is-sending");
+    }
+  });
+}

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Visor 3D · Actividades Madrid</title>
+  <meta name="theme-color" content="#0a0f17" />
+  <link rel="icon" href="resources/icons/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://js.arcgis.com" crossorigin />
+  <link rel="preconnect" href="https://www.arcgis.com" crossorigin />
+
+  <!-- ArcGIS Maps SDK for JavaScript (core + componentes de mapa + gráficos + Calcite) -->
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="viewer calcite-mode-dark">
+
+  <!-- ============ CABECERA ============ -->
+  <header class="app-header">
+    <a class="app-header__brand" id="logoLeftLink" href="index.html" aria-label="Ir al inicio" title="Ir al inicio">
+      <img id="logoLeft" src="resources/images/logos/logo-actividades.svg" alt="Actividades Madrid" width="236" height="64" />
+    </a>
+
+    <nav class="app-nav" aria-label="Principal">
+      <!-- El logo lleva al inicio; aquí, el menú de secciones (conf.json → app.sections) -->
+      <div class="nav-menu" id="sectionsMenu">
+        <button class="nav-menu__btn" id="sectionsBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="sectionsList">
+          <span id="sectionsLabel">Visor 3D</span>
+          <calcite-icon icon="chevron-down" scale="s" aria-hidden="true"></calcite-icon>
+        </button>
+        <div class="nav-menu__list" id="sectionsList" role="menu" hidden></div>
+      </div>
+      <a href="#" id="navAbout" data-panel-link="info">Acerca de</a>
+    </nav>
+
+    <div class="app-header__tools">
+      <span class="app-status" id="statusChip" data-state="loading">
+        <span class="app-status__dot"></span><span id="statusText">Cargando escena</span>
+      </span>
+      <span class="app-header__sep"></span>
+      <label class="search-trigger" for="headerSearch">
+        <calcite-icon icon="search" scale="s"></calcite-icon>
+        <input id="headerSearch" type="search" placeholder="Buscar actividades…" autocomplete="off" aria-label="Buscar actividades" />
+        <kbd>/</kbd>
+      </label>
+      <button class="icon-btn" id="btnCommand" type="button" title="Herramientas y paneles (Ctrl K)" aria-label="Herramientas y paneles (Ctrl K)">
+        <calcite-icon icon="apps" scale="m"></calcite-icon>
+      </button>
+      <span class="app-header__sep"></span>
+      <div class="auth" id="authSlot"></div>
+    </div>
+
+    <!-- Bloque derecho: acceso directo al calendario (con la fecha de hoy) -->
+    <button class="app-header__block cal-block" id="btnCalendar" type="button" aria-label="Abrir calendario de actividades" title="Calendario (K)">
+      <img src="resources/images/logos/calendar-hud.svg" alt="" width="48" height="48" />
+      <span class="cal-block__txt"><small id="calBlockDow">Hoy</small><strong id="calBlockDay">—</strong><small id="calBlockMonth"></small></span>
+    </button>
+  </header>
+
+  <!-- ============ CUERPO ============ -->
+  <main class="app-main">
+    <div class="scene-wrap" id="sceneContainer">
+      <!-- <arcgis-scene> se crea desde js/scene_arcgis.js -->
+
+      <!-- Panel lateral: tres tamaños en escritorio, hoja deslizante en móvil -->
+      <aside class="side-panel calcite-mode-light" id="sidePanel" data-size="normal" aria-hidden="true">
+        <div class="sheet-grip" id="sheetGrip" aria-hidden="true"><span></span></div>
+        <div class="side-panel__host" id="panelsHost"></div>
+      </aside>
+
+      <!-- Barra de herramientas inferior: índice (TOC) interactivo.
+           Cada grupo se despliega para mostrar sus herramientas;
+           la herramienta elegida se abre en el panel lateral. -->
+      <nav class="dock" id="toolDock" aria-label="Herramientas de escena">
+        <div class="dock__inner" id="dockInner"></div>
+      </nav>
+
+      <div class="scene-loader" id="sceneLoader" role="status" aria-live="polite">
+        <img src="resources/images/logos/logo-loader.svg" alt="" width="96" height="80" />
+        <div class="scene-loader__bar"></div>
+        <p id="loaderText">Cargando visor 3D</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ PALETA DE COMANDOS (Ctrl/⌘ + K) ============ -->
+  <div class="cmdk" id="cmdk" hidden>
+    <div class="cmdk__backdrop" data-close></div>
+    <div class="cmdk__box" role="dialog" aria-modal="true" aria-label="Buscar herramientas y paneles">
+      <div class="cmdk__search">
+        <calcite-icon icon="search" scale="m"></calcite-icon>
+        <input id="cmdkInput" type="text" placeholder="Busca un panel, herramienta o distrito…" autocomplete="off" spellcheck="false" />
+        <kbd>Esc</kbd>
+      </div>
+      <ul class="cmdk__list" id="cmdkList" role="listbox"></ul>
+      <div class="cmdk__foot"><span><kbd>↑</kbd><kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- ============ PIE ============ -->
+  <footer class="app-footer">
+    <div class="app-footer__left">
+      <span>© <span id="year"></span> <span id="copyright">Alejandro Pequeño Pulleiro</span></span>
+      <span class="sep"></span>
+      <button class="foot-link" id="dataCredits" type="button" aria-haspopup="dialog" aria-expanded="false" title="Ver las fuentes de datos">Datos y escena: ArcGIS Online</button>
+      <span class="sep"></span>
+      <span class="data-updated" id="dataUpdated" title="Última actualización de la capa de actividades">Actualizando…</span>
+    </div>
+    <div class="app-footer__right" id="cameraInfo" hidden>
+      <span class="hide-sm">Lat <span class="mono" id="camLat">—</span></span>
+      <span class="hide-sm">Lon <span class="mono" id="camLon">—</span></span>
+      <span>Alt <span class="mono" id="camAlt">—</span></span>
+      <span class="sep"></span>
+      <span>Rumbo <span class="mono" id="camHeading">—</span></span>
+      <span>Incl. <span class="mono" id="camTilt">—</span></span>
+      <span class="sep"></span>
+      <span class="mono" id="appVersion">v0.3.0</span>
+    </div>
+  </footer>
+
+  <script type="module" src="js/scene_arcgis.js"></script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Actividades Madrid</title>
+  <meta name="description" content="Visor 3D de las actividades de la ciudad de Madrid." />
+  <meta name="theme-color" content="#0a0f17" />
+  <link rel="icon" href="resources/icons/favicon.svg" type="image/svg+xml" />
+
+  <!-- Precarga del visor: el SDK queda en caché antes de entrar -->
+  <link rel="preconnect" href="https://js.arcgis.com" crossorigin />
+  <link rel="prefetch" href="actividades.html" />
+
+  <!-- ArcGIS Maps SDK for JavaScript (core + componentes + Calcite) -->
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="welcome calcite-mode-dark">
+
+  <!-- Fondo interactivo: malla urbana 3D de partículas + partículas flotantes -->
+  <canvas id="particles" aria-hidden="true"></canvas>
+  <div class="welcome-vignette" aria-hidden="true"></div>
+
+  <header class="app-header">
+    <a class="app-header__brand" href="index.html" aria-label="Inicio">
+      <img src="resources/images/logos/logo-actividades.svg" alt="Actividades Madrid" width="228" height="64" />
+    </a>
+    <nav class="app-nav" aria-label="Principal">
+      <a href="index.html" aria-current="page">Inicio</a>
+      <a href="actividades.html">Visor 3D</a>
+    </nav>
+    <div class="app-header__tools"><div class="auth" id="authSlot"></div></div>
+    <a class="app-header__block cal-block" href="actividades.html?panel=calendar" aria-label="Abrir calendario de actividades">
+      <img src="resources/images/logos/calendar-hud.svg" alt="" width="48" height="48" />
+      <span class="cal-block__txt"><small id="calBlockDow">Hoy</small><strong id="calBlockDay">—</strong><small id="calBlockMonth"></small></span>
+    </a>
+  </header>
+
+  <main class="welcome-stage">
+    <section class="welcome-card" id="welcomeCard" aria-labelledby="welcomeTitle">
+      <img class="welcome-card__logo" src="resources/images/logos/logo-actividades-mark.svg" alt="" width="64" height="64" />
+      <div class="kicker">Madrid · Visor 3D</div>
+      <h2 id="welcomeTitle">Explora las <em>actividades</em> de Madrid</h2>
+      <p class="lead">
+        Una escena tridimensional para descubrir, filtrar y analizar las actividades
+        de la ciudad en su contexto urbano real.
+      </p>
+      <button class="btn-enter" id="btnEnter" type="button">
+        Entrar al visor
+        <calcite-icon icon="arrow-right" scale="m"></calcite-icon>
+      </button>
+      <div class="welcome-card__hint">o pulsa <kbd>Enter</kbd> · haz clic en el fondo para emitir una onda</div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="app-footer__left">
+      <span>© <span id="year"></span> Alejandro Pequeño Pulleiro</span>
+    </div>
+    <div class="app-footer__right">
+      <span class="hide-sm">ArcGIS Maps SDK for JavaScript</span>
+    </div>
+  </footer>
+
+  <!-- Pantalla de carga al entrar al visor (idéntica a la del visor) -->
+  <div class="scene-loader page-loader" id="pageLoader" role="status" aria-live="polite" hidden>
+    <img src="resources/images/logos/logo-loader.svg" alt="" width="96" height="80" />
+    <div class="scene-loader__bar"></div>
+    <p>Cargando visor 3D</p>
+  </div>
+
+  <script type="module" src="js/welcome.js"></script>
+</body>
+</html>

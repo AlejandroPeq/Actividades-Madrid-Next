@@ -1,0 +1,171 @@
+{
+  "app": {
+    "title": "Actividades",
+    "subtitle": "Madrid · Visor 3D",
+    "description": "Explora en 3D las actividades de la ciudad de Madrid sobre una escena web de ArcGIS Online.",
+    "version": "0.3.0",
+    "lang": "es",
+    "copyright": "Alejandro Pequeño Pulleiro",
+    "dataCredits": "Datos y escena: ArcGIS Online",
+    "_sections": "Menú de secciones de la cabecera (el logo lleva al inicio). Añade aquí nuevas secciones: label, href, icon, description; current marca la actual y soon las muestra como «Próximamente».",
+    "sections": [
+      { "label": "Visor 3D", "description": "Actividades de Madrid en una escena 3D", "href": "actividades.html", "icon": "globe", "current": true },
+      { "label": "Nuevas secciones", "description": "En preparación", "icon": "clock", "soon": true }
+    ]
+  },
+  "dataSource": {
+    "name": "Ayuntamiento de Madrid",
+    "url": "https://datos.madrid.es"
+  },
+  "branding": {
+    "logoLeft": "resources/images/logos/logo-actividades.svg",
+    "logoLeftAlt": "Actividades Madrid",
+    "logoLeftHref": "index.html"
+  },
+  "portal": {
+    "url": "https://www.arcgis.com",
+    "apiKey": "",
+    "oauth": {
+      "appId": "lYtaUiHc45TUEUiS",
+      "popup": false,
+      "flowType": "auto"
+    }
+  },
+  "google3d": {
+    "portalUrl": "https://www.arcgis.com",
+    "googleApiKey": "",
+    "_nota": "Opcional: clave propia de Google Maps Platform con Map Tiles API habilitada. Si está vacía se usa la clave que ArcGIS Online da a la organización (Google 3D habilitado).",
+    "items": [
+      { "id": "a9a6b04a8d1a46999ca7eae087388d54", "title": "Fotorrealista 3D", "hint": "Malla 3D fotorrealista de Google" },
+      { "id": "545355a020ad4ac9b0f4526d04a2de1a", "title": "Fotorrealista 3D híbrido", "hint": "Malla 3D con calles y etiquetas" }
+    ]
+  },
+  "scene": {
+    "itemId": "1f69686710bd4e03bcf8ca568e9cca54",
+    "qualityProfile": "auto",
+    "activitiesLayer": {
+      "title": "Actividades Madrid Proximos 100 días",
+      "id": ""
+    }
+  },
+  "analysis": {
+    "fields": {
+      "title": "title",
+      "start": "dtstart",
+      "end": "dtend",
+      "free": "free",
+      "price": "price",
+      "time": "time_",
+      "venue": "event_location",
+      "audience": "audience",
+      "link": "link",
+      "district": "district"
+    },
+    "districts": {
+      "url": "https://services-eu1.arcgis.com/UrtTdLP2PYSxwtI6/arcgis/rest/services/L%C3%ADmites_administrativos_oficiales_del_Ayuntamiento_de_Madrid/FeatureServer/2",
+      "nameField": "NOMBRE",
+      "source": "Límites administrativos oficiales del Ayuntamiento de Madrid"
+    },
+    "topDistricts": 6,
+    "neighborhoods": {
+      "url": "https://services-eu1.arcgis.com/UrtTdLP2PYSxwtI6/arcgis/rest/services/L%C3%ADmites_administrativos_oficiales_del_Ayuntamiento_de_Madrid/FeatureServer/1",
+      "nameField": "NOMBRE"
+    }
+  },
+  "transport": {
+    "_nota": "«Cómo llegar»: todo procede de los servicios públicos ArcGIS del Consorcio Regional de Transportes de Madrid (sin servicios de rutas ni créditos). La ruta en Metro, Metro Ligero y Cercanías se calcula en el navegador con los tramos de cada línea.",
+    "base": "https://services5.arcgis.com/UxADft6QPcvFyDU1/arcgis/rest/services/",
+    "defaultOrigin": { "mode": "metro", "name": "SOL" },
+    "nearRail": 900,
+    "nearBus": 350,
+    "nearBike": 500
+  },
+  "boundaries": {
+    "enabled": true,
+    "title": "Límites administrativos · Ayto. Madrid",
+    "url": "https://services-eu1.arcgis.com/UrtTdLP2PYSxwtI6/arcgis/rest/services/L%C3%ADmites_administrativos_oficiales_del_Ayuntamiento_de_Madrid/FeatureServer/2",
+    "nameField": "NOMBRE",
+    "wallHeight": 36
+  },
+  "symbology": {
+    "enabled": true,
+    "customPopup": true
+  },
+  "weather": {
+    "latitude": 40.4168,
+    "longitude": -3.7038,
+    "provider": "auto",
+    "liveByDefault": true,
+    "windAutoKmh": 12,
+    "refreshMinutes": 30,
+    "aemet": {
+      "apiKey": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhdWRpdG9yZTEwMzhAZ21haWwuY29tIiwianRpIjoiZWQ5ZDg2OTItNTc2Mi00OGI2LWI4ZDItN2Q1M2YwNjJkODJkIiwiaXNzIjoiQUVNRVQiLCJpYXQiOjE2OTQ1MDg0MDcsInVzZXJJZCI6ImVkOWQ4NjkyLTU3NjItNDhiNi1iOGQyLTdkNTNmMDYyZDgyZCIsInJvbGUiOiIifQ.jKdXCcGoXxa3bg5D3mKHjL9FvKnZ1DUnc2JL2XnwV58",
+      "municipio": "28079",
+      "_nota": "Clave gratuita en https://opendata.aemet.es/centrodedescargas/altaUsuario. Con clave, la previsión horaria y diaria es la oficial de AEMET (municipio 28079 Madrid)."
+    }
+  },
+  "visualization": {
+    "defaultMode": null
+  },
+  "performance": {
+    "_nota": "qualityProfile de la escena: 'auto' = high en equipos potentes, medium en el resto y low en móvil. Las sombras con edificios LOD2 son lo más costoso. markerFps/effectsFps limitan la cadencia de las animaciones propias cuando la cámara está quieta.",
+    "shadows": false,
+    "markerFps": 12,
+    "effectsFps": 30
+  },
+  "discover": {
+    "ai": {
+      "_nota": "IA en Descubre. provider 'arcgis' = servicios de IA de ArcGIS Online de la organización (requiere sesión y asistentes de IA habilitados); 'openai-chat' = endpoint compatible en 'endpoint'. Sin IA disponible se usa un intérprete local. La ruta siempre se calcula con los datos reales.",
+      "enabled": true,
+      "provider": "arcgis",
+      "endpoint": "",
+      "model": "",
+      "narrative": true,
+      "timeoutMs": 20000
+    }
+  },
+  "feedback": {
+    "_nota": "Vista PÚBLICA de un servicio alojado con sólo 'añadir'. Modelo de datos en docs/feedback-modelo.md. Usa itemId (elemento de la vista) o url (…/FeatureServer/0).",
+    "itemId": "",
+    "layerId": 0,
+    "url": "",
+    "fields": {}
+  },
+  "mobile": {
+    "_nota": "En móvil sólo se muestran estas herramientas, en una barra inferior tipo app (la primera es la destacada, a la izquierda).",
+    "tools": [
+      { "id": "discover", "label": "Descubre" },
+      { "id": "search", "label": "Buscar" },
+      { "id": "calendar", "label": "Agenda" },
+      { "id": "guide", "label": "Ayuda", "icon": "question" }
+    ]
+  },
+  "ui": {
+    "defaultPanel": null,
+    "showCameraInFooter": true,
+    "loaderMaxWaitMs": 12000,
+    "sceneControls": ["zoom", "compass", "tilt", "home", "locate", "feedback"]
+  },
+  "toolGroups": [
+    { "id": "Descubre", "icon": "star", "cta": true },
+    { "id": "Datos",    "icon": "layers", "label": "Escena 3D" },
+    { "id": "Ambiente", "icon": "brightness" },
+    { "id": "Analizar", "icon": "data-magnifying-glass" },
+    { "id": "Ayuda",    "icon": "question" }
+  ],
+  "panels": [
+    { "id": "discover", "group": "Descubre", "title": "Descubre qué hacer", "icon": "star",                "module": "discover", "shortcut": "Q", "size": "normal", "hint": "Escribe lo que te apetece y te proponemos una ruta" },
+    { "id": "viz",      "group": "Analizar", "order": 2, "title": "Smart Mapping", "icon": "heat-chart",           "module": "viz",      "shortcut": "V", "size": "normal", "hint": "Marcadores, columnas 3D, calor, zonas 3D y Red Viva" },
+    { "id": "layers",   "group": "Datos", "title": "Escena 3D",   "icon": "layers",                 "module": "layers",   "shortcut": "1", "size": "normal", "hint": "Escena 3D: capas, mapas base y leyenda" },
+    { "id": "analysis", "group": "Analizar", "order": 1, "title": "Indicadores", "icon": "graph-bar-side-by-side", "module": "analysis", "shortcut": "3", "size": "wide",   "hint": "Indicadores y gráficos de las actividades" },
+    { "id": "search",   "group": "Datos", "dock": false, "title": "Buscar actividades", "icon": "search",              "module": "search",   "shortcut": "B", "size": "normal", "hint": "Texto y filtros comunes: zona, cuándo, acceso…" },
+    { "id": "calendar", "group": "Datos", "dock": false, "title": "Calendario",  "icon": "calendar",               "module": "calendar", "shortcut": "K", "size": "wide",   "hint": "Todas las fechas de un vistazo" },
+    { "id": "transit",  "group": "Datos", "dock": false, "title": "Cómo llegar", "icon": "transit",            "module": "transit",  "size": "normal", "hint": "Metro, Cercanías, autobús y BiciMAD con datos del Consorcio de Transportes" },
+    { "id": "info",     "group": "Ayuda", "dock": false, "title": "Información", "icon": "information",            "type": "info",       "shortcut": "4", "size": "normal", "hint": "Escena, versión y atajos" }
+  ],
+  "tools": [
+    { "id": "weather",  "group": "Ambiente", "title": "El tiempo",       "icon": "partly-cloudy", "module": "weather",                            "shortcut": "T", "hint": "Previsión, lluvia y viento animados en la escena" },
+    { "id": "guide",    "group": "Ayuda",    "title": "Cómo se usa", "icon": "question",         "action": "guide",                                 "shortcut": "G", "hint": "Recorrido paso a paso por las herramientas" },
+    { "id": "feedback", "group": "Ayuda",    "title": "Tu opinión",  "icon": "speech-bubble-social", "action": "feedback",                          "shortcut": "F", "hint": "Cuéntanos qué te parece en 10 segundos" }
+  ]
+}
