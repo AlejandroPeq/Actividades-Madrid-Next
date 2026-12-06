@@ -3076,3 +3076,66 @@ body.viewer .app-header { overflow-x: clip; overflow-y: visible; } /* sin desbor
   .wx__temp { font-size: 34px; }
   .wx__desc { font-size: 13px; }
 }
+
+/* =========================================================================
+   MÓVIL · comportamiento de aplicación
+   ========================================================================= */
+@media (max-width: 760px) {
+  /* Hoja: arrastre con transform (GPU) y asentamiento con curva tipo app */
+  .side-panel { will-change: transform; transition: transform .34s cubic-bezier(.22, 1, .36, 1), height .3s cubic-bezier(.22, 1, .36, 1), visibility 0s .34s; }
+  .side-panel.is-open { transition-delay: 0s; }
+  .side-panel.is-dragging { transition: none !important; }
+  .side-panel.is-settling { transition: transform .26s cubic-bezier(.22, 1, .36, 1) !important; }
+  .sheet-grip, .panel__head, .adetail__head { touch-action: none; user-select: none; -webkit-user-select: none; }
+  .sheet-grip { height: 26px; }
+  .sheet-grip span { width: 44px; height: 5px; border-radius: 3px; }
+  .panel__body, .adetail__body { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .adetail { top: 26px; }
+}
+
+/* =========================================================================
+   UBICACIÓN EN VIVO · símbolo animado sobre la escena
+   ========================================================================= */
+.me-dot { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: none; will-change: transform; }
+.me-dot[hidden] { display: none; }
+.me-dot > * { position: absolute; left: 0; top: 0; border-radius: 50%; transform: translate(-50%, -50%); }
+.me-dot__acc { width: var(--acc, 0px); height: var(--acc, 0px); background: rgba(110, 155, 255, .14); border: 1px solid rgba(110, 155, 255, .35); transition: width .4s ease, height .4s ease; }
+.me-dot__core { width: 16px; height: 16px; background: #6E9BFF; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(10, 15, 23, .35), 0 0 14px rgba(110, 155, 255, .9); }
+.me-dot__pulse { width: 16px; height: 16px; border: 2px solid #6E9BFF; opacity: 0; animation: me-pulse 2.4s cubic-bezier(.2, .6, .3, 1) infinite; }
+.me-dot__pulse--2 { animation-delay: 1.2s; }
+@keyframes me-pulse { 0% { width: 16px; height: 16px; opacity: .85; } 100% { width: 74px; height: 74px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .me-dot__pulse { animation-duration: 4s; } }
+.scnav__btn--locate.is-on { color: #6E9BFF; background: rgba(110, 155, 255, .14); }
+.scnav__btn--locate.is-on::before { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #6E9BFF; box-shadow: 0 0 8px #6E9BFF; animation: blink 1.6s ease-in-out infinite; }
+.scnav__btn { position: relative; }
+
+/* =========================================================================
+   CABECERA · modo noche / claro y fecha de los datos
+   ========================================================================= */
+.mapmode-btn[hidden], .data-updated-m[hidden] { display: none !important; }
+.mapmode-btn { border: 1px solid var(--line-2); width: 38px; height: 38px; color: var(--text-2); }
+.mapmode-btn:hover { border-color: var(--accent); }
+.mapmode-btn[aria-pressed="true"] { color: #FFC857; border-color: rgba(255, 200, 87, .5); }
+.mapmode-btn.is-busy { opacity: .6; pointer-events: none; }
+.data-updated-m { display: none; }
+
+/* Ficha de actividad: expandir / reducir y cerrar arriba a la derecha */
+.adetail__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.adetail__tools { display: flex; align-items: center; gap: 2px; flex: none; }
+.adetail__tools .icon-btn { width: 38px; height: 38px; color: var(--text-2); }
+
+@media (max-width: 760px) {
+  /* Sin inicio de sesión en móvil */
+  body.viewer .auth, body.viewer .app-header__tools .app-header__sep { display: none !important; }
+  body.viewer .app-header__tools { margin-left: auto; padding-right: 12px; gap: 12px; display: flex; align-items: center; }
+  .data-updated-m { display: grid; justify-items: end; line-height: 1.15; white-space: nowrap; }
+  .data-updated-m small { font-size: 8.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .data-updated-m b { font: 500 11px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-2); }
+
+  /* Como una app: la ventana del navegador no se mueve ni hace zoom */
+  html:has(body.viewer), body.viewer { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body.viewer { height: 100dvh; }
+  /* Con menos de 16 px, iOS amplía la página al enfocar un campo o un desplegable */
+  body.viewer input, body.viewer select, body.viewer textarea { font-size: 16px !important; }
+  body.viewer button, body.viewer a, body.viewer label, body.viewer [role="button"] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+}

@@ -209,7 +209,8 @@ function buildPanels(conf) {
 
 async function openPanel(id) {
   const side = $("sidePanel");
-  side.querySelector(".adetail")?.remove(); // ficha de detalle (móvil) abierta sobre una lista
+  const openDetail = side.querySelector(".adetail"); // ficha de detalle (móvil) abierta sobre una lista
+  if (openDetail) { openDetail.remove(); window.dispatchEvent(new CustomEvent("amv:selected", { detail: { oid: null } })); }
   if (id && !app.panels.has(id)) return;
   const prev = app.panels.get(app.activePanel);
   if (prev && prev.def.id !== id) prev.api?.onHide?.();
@@ -278,38 +279,66 @@ async function mountPanel(entry) {
   }
 }
 
-/** Arrastre de la hoja inferior en móvil (con puntos de anclaje). */
+/**
+ * Arrastre de la hoja inferior en móvil, como en una app nativa:
+ * · mientras se arrastra sólo cambia un transform (GPU): la altura se fija una
+ *   vez al soltar, así el contenido no se re-maqueta en cada movimiento;
+ * · se puede tirar del asa o de la cabecera del panel;
+ * · un gesto rápido (flick) sube, baja o cierra la hoja aunque el recorrido sea corto.
+ */
 function initSheetGestures() {
   const side = $("sidePanel");
-  const grip = $("sheetGrip");
-  let startY = 0, startH = 0, dragging = false;
+  const MAX = 0.96, WIDE = 0.92, HALF = 0.58;
+  let st = null, raf = 0;
 
-  grip.addEventListener("pointerdown", (e) => {
-    if (!mqMobile.matches) return;
-    dragging = true;
-    startY = e.clientY;
-    startH = side.getBoundingClientRect().height;
+  side.addEventListener("pointerdown", (e) => {
+    if (!mqMobile.matches || st || !side.classList.contains("is-open")) return;
+    const handle = e.target.closest(".sheet-grip, .panel__head, .adetail__head");
+    if (!handle || e.target.closest("button, a, input, select, textarea")) return;
+    const pH = side.parentElement.getBoundingClientRect().height;
+    const h0 = side.getBoundingClientRect().height, maxH = pH * MAX;
+    st = { id: e.pointerId, y0: e.clientY, h0, maxH, pH, off: maxH - h0, y: e.clientY, t: e.timeStamp, v: 0 };
     side.classList.add("is-dragging");
-    grip.setPointerCapture(e.pointerId);
+    side.style.setProperty("--sheet-h", `${MAX * 100}%`); // altura máxima una sola vez; lo que sobra queda bajo la barra
+    side.style.transform = `translate3d(0, ${st.off}px, 0)`;
+    side.setPointerCapture(e.pointerId);
   });
-  grip.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    const parentH = side.parentElement.getBoundingClientRect().height;
-    const h = Math.max(80, Math.min(parentH * 0.96, startH + (startY - e.clientY)));
-    side.style.setProperty("--sheet-h", `${(h / parentH) * 100}%`);
+  side.addEventListener("pointermove", (e) => {
+    if (!st || e.pointerId !== st.id) return;
+    const dt = e.timeStamp - st.t;
+    if (dt > 0) st.v = 0.7 * ((e.clientY - st.y) / dt) + 0.3 * st.v; // px/ms, positivo hacia abajo
+    st.y = e.clientY; st.t = e.timeStamp;
+    st.off = Math.max(0, Math.min(st.maxH - 56, st.maxH - (st.h0 + (st.y0 - e.clientY))));
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (st) side.style.transform = `translate3d(0, ${st.off}px, 0)`; });
   });
-  const end = () => {
-    if (!dragging) return;
-    dragging = false;
+  const end = (e) => {
+    if (!st || (e && e.pointerId !== st.id)) return;
+    const s = st;
+    st = null;
+    cancelAnimationFrame(raf); raf = 0;
+    const ratio = (s.maxH - s.off) / s.pH, was = s.h0 / s.pH;
+    let target; // "wide" | "normal" | null (cerrar)
+    if (Math.abs(s.y - s.y0) < 4) target = was > 0.75 ? "wide" : "normal"; // toque sin arrastre
+    else if (s.v > 0.55) target = was > 0.75 && ratio > 0.4 ? "normal" : null;
+    else if (s.v < -0.55) target = "wide";
+    else target = ratio < 0.24 ? null : ratio > 0.75 ? "wide" : "normal";
+    const targetH = target === "wide" ? s.pH * WIDE : target === "normal" ? s.pH * HALF : 0;
+    // Asentamiento animado (transform) y, al terminar, altura definitiva sin salto
     side.classList.remove("is-dragging");
-    const parentH = side.parentElement.getBoundingClientRect().height;
-    const ratio = side.getBoundingClientRect().height / parentH;
-    if (ratio < 0.22) return openPanel(null);
-    setPanelSize(ratio > 0.75 ? "wide" : "normal");
+    side.classList.add("is-settling");
+    side.style.transform = `translate3d(0, ${s.maxH - targetH}px, 0)`;
+    setTimeout(() => {
+      side.classList.remove("is-settling");
+      side.classList.add("is-dragging"); // sin transición durante el cambio de altura
+      if (target) setPanelSize(target); else openPanel(null);
+      side.style.transform = "";
+      void side.offsetHeight;
+      requestAnimationFrame(() => side.classList.remove("is-dragging"));
+    }, 260);
   };
-  grip.addEventListener("pointerup", end);
-  grip.addEventListener("pointercancel", end);
-  grip.addEventListener("dblclick", () => setPanelSize("next"));
+  side.addEventListener("pointerup", end);
+  side.addEventListener("pointercancel", end);
+  $("sheetGrip").addEventListener("dblclick", () => setPanelSize("next"));
 }
 
 function renderInfo() {
@@ -720,6 +749,16 @@ async function showDataDate(layer) {
     } catch { /* sin campo de edición */ }
   }
   out.textContent = t ? `Datos actualizados: ${new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(t)}` : "Fecha de actualización no disponible";
+  // En móvil (sin pie) la fecha va, discreta, en la cabecera
+  const m = $("dataUpdatedM");
+  if (m && t) {
+    const d = new Date(t);
+    const day = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" }).format(d).replace(".", "");
+    const hour = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(d);
+    m.replaceChildren(el("small", null, "Datos al día"), el("b", null, `${day} · ${hour}`));
+    m.title = out.textContent;
+    m.hidden = false;
+  }
 }
 
 async function bindCameraFooter(view) {
@@ -787,6 +826,8 @@ function bindHeaderTools() {
 // =========================================================================
 async function init() {
   bindHeaderTools();
+  // Como una app: sin zoom de página con pellizco o doble toque (Safari); la escena usa sus propios gestos
+  for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
   window.addEventListener("amv:auth-needed", (e) => {
     toast(`La escena tiene contenido privado (${e.detail.length}). Inicia sesión para verlo.`);
   });
@@ -837,6 +878,8 @@ async function init() {
     import("./components/boundaries.js").then((m) => m.addBoundaries(ctx)).catch((e) => console.error("[boundaries]", e));
     // Controles de navegación flotantes sobre la escena (zoom, brújula, 2D/3D, inicio, ubicación)
     import("./components/scenecontrols.js").then((m) => m.initSceneControls(ctx)).catch((e) => console.error("[scenecontrols]", e));
+    // Modo noche / claro del mapa base y nombres de calles
+    import("./components/mapmode.js").then((m) => m.initMapMode(ctx)).catch((e) => console.error("[mapmode]", e));
     // El tiempo real se aplica a la escena desde el inicio (desactivable)
     import("./components/weather.js").then((m) => m.initWeather(ctx)).catch((e) => console.error("[weather]", e));
     // Smart Mapping inicial: ninguno salvo que se configure (el mapa de calor es opcional)

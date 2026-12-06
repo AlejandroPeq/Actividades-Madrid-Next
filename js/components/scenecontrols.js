@@ -9,7 +9,7 @@
    · Mi ubicación (geolocalización del navegador; no se guarda ni se envía)
    Configurable en conf.ui.sceneControls.
    ========================================================================= */
-import { el, icon, toast } from "./dom.js";
+import { el, icon } from "./dom.js";
 
 const ALL = ["zoom", "compass", "tilt", "home", "locate", "feedback"];
 
@@ -69,13 +69,8 @@ export async function initSceneControls(ctx) {
   const extra = [];
   if (list.includes("home") && home) extra.push(btn("home", "home", "Vista inicial", () => view.goTo(home, { duration: 1200 }).catch(() => {})));
   if (list.includes("locate") && navigator.geolocation) {
-    const b = btn("locate", "gps-on", "Mi ubicación", () => {
-      b.classList.add("is-busy");
-      navigator.geolocation.getCurrentPosition((p) => {
-        b.classList.remove("is-busy");
-        view.goTo({ target: [p.coords.longitude, p.coords.latitude], zoom: 16, tilt: 55 }, { duration: 1400 }).catch(() => {});
-      }, () => { b.classList.remove("is-busy"); toast("No se pudo obtener tu ubicación"); }, { enableHighAccuracy: true, timeout: 10000 });
-    });
+    // Seguimiento en vivo: símbolo animado que se mueve con el usuario (sólo en el dispositivo)
+    const b = btn("locate", "gps-on", "Mi ubicación", async () => (await import("./geoloc.js")).toggleTracking(ctx, b));
     extra.push(b);
   }
   if (extra.length) group(...extra);

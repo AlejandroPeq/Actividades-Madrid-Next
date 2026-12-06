@@ -51,14 +51,31 @@ export async function showActivityDetail(ctx, oid, { group = null, panel = null,
   const head = el("div", "adetail__head");
   const back = el("button", "adetail__back", null, { type: "button" });
   back.append(icon("chevron-left"), el("span", null, "Volver a la lista"));
-  head.append(back);
+  // Arriba a la derecha, como en el resto de paneles: expandir / reducir y cerrar
+  const tools = el("div", "adetail__tools");
+  const sizeBtn = el("button", "icon-btn", null, { type: "button" });
+  const paintSize = () => {
+    const wide = side.dataset.size === "wide";
+    const label = wide ? "Reducir" : "Expandir";
+    sizeBtn.replaceChildren(icon(wide ? "chevron-down" : "chevron-up", "m"));
+    sizeBtn.title = label; sizeBtn.setAttribute("aria-label", label);
+  };
+  sizeBtn.addEventListener("click", () => { ctx.setPanelSize("next"); paintSize(); });
+  const sizeWatch = new MutationObserver(paintSize);
+  sizeWatch.observe(side, { attributes: true, attributeFilter: ["data-size"] });
+  paintSize();
+  const shut = el("button", "icon-btn", null, { type: "button", "aria-label": "Cerrar", title: "Cerrar" });
+  shut.append(icon("x", "m"));
+  shut.addEventListener("click", () => { sizeWatch.disconnect(); ctx.highlightActivities?.([]); ctx.openPanel(null); });
+  tools.append(sizeBtn, shut);
+  head.append(back, tools);
   const body = el("div", "adetail__body");
   const actions = el("div", "adetail__actions");
   d.append(head, body, actions); // acciones fijas al pie, siempre visibles
   side.append(d);
   requestAnimationFrame(() => d.classList.add("is-in"));
 
-  const close = () => { d.classList.remove("is-in"); setTimeout(() => d.remove(), 260); ctx.highlightActivities?.([]); window.dispatchEvent(new CustomEvent("amv:selected", { detail: { oid: null } })); };
+  const close = () => { sizeWatch.disconnect(); d.classList.remove("is-in"); setTimeout(() => d.remove(), 260); ctx.highlightActivities?.([]); window.dispatchEvent(new CustomEvent("amv:selected", { detail: { oid: null } })); };
   back.addEventListener("click", close);
 
   const S = { oid, listOpen: listOpen && siblings.length > 1 };
@@ -76,6 +93,11 @@ export async function showActivityDetail(ctx, oid, { group = null, panel = null,
     d.setAttribute("aria-label", r.title || "Actividad");
     window.dispatchEvent(new CustomEvent("amv:selected", { detail: { oid: S.oid } }));
     ctx.highlightActivities?.([S.oid]);
+    // Para ubicarse: vista en planta (2D) sobre el callejero, centrada encima de la hoja
+    if (r.geometry && S.flown !== `${r.geometry.x},${r.geometry.y}`) {
+      S.flown = `${r.geometry.x},${r.geometry.y}`;
+      import("./focus.js").then((m) => m.focusPointMobile(ctx, r.geometry, { span: 600, tilt: 0 })).catch(() => {});
+    }
 
     // Varias actividades en el mismo punto: paginador + desplegable
     let stack = null;

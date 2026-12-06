@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content" />
   <title>Visor 3D · Actividades Madrid</title>
   <meta name="theme-color" content="#0a0f17" />
   <link rel="icon" href="resources/icons/favicon.svg" type="image/svg+xml" />
@@ -47,6 +47,10 @@
       <button class="icon-btn" id="btnCommand" type="button" title="Herramientas y paneles (Ctrl K)" aria-label="Herramientas y paneles (Ctrl K)">
         <calcite-icon icon="apps" scale="m"></calcite-icon>
       </button>
+      <!-- Fecha de los datos (sólo en móvil: en escritorio va en el pie) -->
+      <span class="data-updated-m" id="dataUpdatedM" hidden></span>
+      <!-- Modo noche / modo claro: cambia el mapa base -->
+      <button class="icon-btn mapmode-btn" id="btnMapMode" type="button" hidden></button>
       <span class="app-header__sep"></span>
       <div class="auth" id="authSlot"></div>
     </div>

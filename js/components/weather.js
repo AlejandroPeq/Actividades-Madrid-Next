@@ -230,7 +230,7 @@ function applyScene(ctx, { light = false } = {}) {
   const s = stateAt(W.hour);
   try { env.weather = sdkWeather(s); } catch (err) { console.warn("[weather] tiempo del SDK", err); }
   // Sol a la hora consultada: al activar o al elegir una hora (no pisa luego la herramienta Iluminación)
-  if (light) {
+  if (light && document.body.dataset.mapMode !== "light") { // el modo claro del mapa usa luz uniforme
     const date = new Date(W.hour ? s.time : Date.now());
     try {
       if (env.lighting?.type === "sun") { env.lighting.date = date; env.lighting.directShadowsEnabled = perfConfig().shadows === true; }
@@ -278,6 +278,7 @@ function seedOriginal() {
   saveManual();
 }
 function setSun(env, date, shadows) {
+  if (document.body.dataset.mapMode === "light") return; // el modo claro del mapa usa luz uniforme
   try {
     if (env.lighting?.type === "sun") { env.lighting.date = date; env.lighting.directShadowsEnabled = shadows; }
     else env.lighting = { type: "sun", date, directShadowsEnabled: shadows };

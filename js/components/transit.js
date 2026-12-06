@@ -1173,12 +1173,10 @@ export async function mount(root, ctx) {
     renderPlan(); compute();
   }
   function useHere() {
-    if (!navigator.geolocation) return toast("Tu navegador no permite obtener la ubicación");
     toast("Obteniendo tu ubicación (no sale de tu dispositivo)…");
-    navigator.geolocation.getCurrentPosition(
-      (p) => setOrigin({ type: "here", lon: p.coords.longitude, lat: p.coords.latitude, label: "Mi ubicación" }),
-      () => toast("No se pudo obtener tu ubicación"), { enableHighAccuracy: true, timeout: 9000 },
-    );
+    import("./geoloc.js").then((m) => m.getPosition())
+      .then((p) => setOrigin({ type: "here", lon: p.coords.longitude, lat: p.coords.latitude, label: "Mi ubicación" }))
+      .catch((e) => toast(e.message));
   }
   function stopPicking() { S.picking?.remove(); S.picking = null; document.body.classList.remove("is-picking"); }
   function pickOnScene() {

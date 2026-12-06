@@ -327,7 +327,9 @@ export async function mount(root, ctx) {
     back.addEventListener("click", () => { if (step === 0) return renderHome(); step--; renderStep(); });
     const opts = el("div", `disc__opts${q.multi ? " is-multi" : ""}`);
     for (const o of q.options) {
-      const selected = q.multi ? A.likes.includes(o.v) : false;
+      // Al volver atrás se ve marcada la respuesta que se dio
+      const prevAns = { when: A.when, who: A.who, budget: A.budget, time: A.stops }[q.id];
+      const selected = q.multi ? A.likes.includes(o.v) : fromQ && prevAns != null && prevAns === o.v;
       const b = el("button", `disc__opt${selected ? " is-sel" : ""}`, null, { type: "button" });
       if (o.color) { const sw = el("span", "disc__sw"); sw.style.background = o.color; b.append(sw); }
       else if (o.ic) b.append(icon(o.ic, "m"));
@@ -435,6 +437,7 @@ export async function mount(root, ctx) {
 
   /** Rellena las respuestas a partir de una intención (IA, intérprete o plan rápido) y calcula el plan. */
   function applyIntent(intent, { request = null, source = "local" } = {}) {
+    fromQ = false;
     syncZone(); // la cámara pudo moverse desde que se abrió la portada
     Object.assign(A, {
       when: intent.when ?? startOfDay(Date.now()), who: intent.who ?? "solo",
@@ -589,7 +592,7 @@ export async function mount(root, ctx) {
     const gtxt = el("span");
     gtxt.append(el("strong", null, "Prefiero que me preguntes"), el("small", null, `${Q.length} preguntas rápidas · cuándo, con quién, qué te apetece…`));
     guided.append(icon("list-check", "m"), gtxt, icon("chevron-right"));
-    guided.addEventListener("click", () => { refreshZone(); step = 0; renderStep(); });
+    guided.addEventListener("click", () => { refreshZone(); step = 0; fromQ = true; renderStep(); });
 
     refreshZone(); // recuentos de planes rápidos y fechas señaladas (tras crear sus tarjetas)
     home.append(hero, aiBox(), zbar, el("div", "section-title", "Planes rápidos"), empty, quick,
@@ -598,7 +601,9 @@ export async function mount(root, ctx) {
   }
 
 
+  let fromQ = false; // el plan viene de las preguntas (permite volver a ellas sin empezar de cero)
   function choose(q, o, btn) {
+    fromQ = true;
     if (q.multi) {
       if (o.v === "any") A.likes = ["any"];
       else { A.likes = A.likes.filter((x) => x !== "any"); A.likes = A.likes.includes(o.v) ? A.likes.filter((x) => x !== o.v) : [...A.likes, o.v]; }
@@ -617,12 +622,9 @@ export async function mount(root, ctx) {
       if (o.v.startsWith("zone") && zone) { A.origin = { lon: zone.lon, lat: zone.lat }; A.originLabel = `Zona visible · ${zone.name}`; return finish(); }
       if (o.v.startsWith("me")) {
         btn.classList.add("is-loading");
-        if (!navigator.geolocation) { toast("Geolocalización no disponible: salimos desde Sol"); A.origin = SOL; A.originLabel = SOL.label; return finish(); }
-        navigator.geolocation.getCurrentPosition(
-          (p) => { A.origin = { lon: p.coords.longitude, lat: p.coords.latitude }; A.originLabel = "Tu ubicación"; finish(); },
-          () => { toast("Sin acceso a tu ubicación: salimos desde Sol"); A.origin = SOL; A.originLabel = SOL.label; finish(); },
-          { timeout: 8000 },
-        );
+        import("./geoloc.js").then((m) => m.getPosition())
+          .then((p) => { A.origin = { lon: p.coords.longitude, lat: p.coords.latitude }; A.originLabel = "Tu ubicación"; finish(); })
+          .catch((e) => { toast(`${e.message}. Salimos desde Sol`); A.origin = SOL; A.originLabel = SOL.label; finish(); });
         return;
       }
       A.origin = SOL; A.originLabel = SOL.label;
@@ -711,9 +713,16 @@ export async function mount(root, ctx) {
         });
       }
     }
+    // Volver a las preguntas conservando las respuestas (sin repetir todo)
+    if (fromQ) {
+      const edit = el("button", `disc-act${res.stops.length ? "" : " disc-act--primary"}`, null, { type: "button" });
+      edit.append(icon("chevron-left"), el("span", null, "Cambiar respuestas"));
+      edit.addEventListener("click", () => { step = Q.length - 1; renderStep(); });
+      actions.append(edit);
+    }
     const again = el("button", "disc-act", null, { type: "button" });
     again.append(icon("plus"), el("span", null, "Crear nuevo plan"));
-    again.addEventListener("click", () => { clearRoute(); step = 0; A.likes = []; A.request = null; A.franja = null; A.place = null; renderHome(); });
+    again.addEventListener("click", () => { clearRoute(); step = 0; fromQ = false; A.likes = []; A.request = null; A.franja = null; A.place = null; renderHome(); });
     actions.append(again);
     if (res.stops.length) {
       const clear = el("button", "disc-act disc-act--ghost", null, { type: "button" });

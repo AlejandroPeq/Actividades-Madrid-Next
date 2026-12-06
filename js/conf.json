@@ -127,7 +127,7 @@
   },
   "feedback": {
     "_nota": "Vista PÚBLICA de un servicio alojado con sólo 'añadir'. Modelo de datos en docs/feedback-modelo.md. Usa itemId (elemento de la vista) o url (…/FeatureServer/0).",
-    "itemId": "",
+    "itemId": "5ebfe37f43f6413ba31566418552e590",
     "layerId": 0,
     "url": "",
     "fields": {}
