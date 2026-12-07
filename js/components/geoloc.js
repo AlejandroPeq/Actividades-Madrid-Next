@@ -10,17 +10,28 @@
    ========================================================================= */
 import { el, toast } from "./dom.js";
 
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+/** Detalle técnico breve para poder diagnosticar el fallo (protocolo y código del navegador). */
+const diag = (err) => ` [${location.protocol.replace(":", "")}${err?.code ? ` · código ${err.code}` : ""}]`;
+
 /** Mensaje comprensible para cada fallo de geolocalización. */
-export function geoError(err) {
+export function geoError(err) { return geoMessage(err) + diag(err); }
+function geoMessage(err) {
   if (!navigator.geolocation) return "Este navegador no permite obtener la ubicación";
-  if (!window.isSecureContext) return "La ubicación sólo funciona con conexión segura (https)";
+  if (!window.isSecureContext) return "El navegador sólo da la ubicación en páginas https://. Esta dirección es http://, así que no puede pedirla";
   switch (err?.code) {
-    case 1: return "Permiso de ubicación denegado: actívalo en los ajustes del navegador";
+    case 1: return IOS
+      ? "Ubicación no permitida. Revisa Ajustes › Privacidad y seguridad › Localización: debe estar activada y «Sitios web de Safari» en «Al usar la app»"
+      : "Permiso de ubicación denegado: actívalo en los ajustes del navegador";
     case 2: return "No se pudo determinar tu ubicación: activa el GPS o la ubicación del dispositivo";
     case 3: return "La ubicación tarda demasiado: inténtalo de nuevo al aire libre";
     default: return "No se pudo obtener tu ubicación";
   }
 }
+
+/** Última posición conocida mientras el seguimiento está activo (o null). */
+export const lastPosition = () => (T.pos ? { longitude: T.pos.coords.longitude, latitude: T.pos.coords.latitude } : null);
 
 const read = (opts) => new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, opts));
 
@@ -70,6 +81,8 @@ const schedule = () => { if (!T.raf) T.raf = requestAnimationFrame(place); };
 async function onPosition(p) {
   const ctx = T.ctx, view = ctx.view;
   T.pos = p;
+  // Aviso local (asistente «Cerca de ti», itinerario): la posición no sale del dispositivo
+  window.dispatchEvent(new CustomEvent("amv:position", { detail: { longitude: p.coords.longitude, latitude: p.coords.latitude, accuracy: p.coords.accuracy } }));
   const Point = await $arcgis.import("@arcgis/core/geometry/Point.js");
   const pt = new Point({ longitude: p.coords.longitude, latitude: p.coords.latitude });
   let z = 650;
@@ -99,6 +112,7 @@ function stop() {
   if (T.dot) T.dot.hidden = true;
   T.pos = T.pt = null;
   T.btn?.classList.remove("is-on", "is-busy");
+  window.dispatchEvent(new CustomEvent("amv:position-off"));
 }
 
 /**
@@ -118,8 +132,10 @@ export async function toggleTracking(ctx, btn) {
   if (!navigator.geolocation || !window.isSecureContext) return toast(geoError());
   btn?.classList.add("is-busy");
   T.first = true;
-  const reactiveUtils = await $arcgis.import("@arcgis/core/core/reactiveUtils.js");
-  T.handle = reactiveUtils.watch(() => ctx.view.camera, schedule);
+  // La petición se lanza ya, sin esperas, dentro del gesto del usuario (Safari)
+  $arcgis.import("@arcgis/core/core/reactiveUtils.js").then((reactiveUtils) => {
+    if (T.watch != null) T.handle = reactiveUtils.watch(() => ctx.view.camera, schedule);
+  });
   let retried = false;
   const start = (high) => {
     T.watch = navigator.geolocation.watchPosition(onPosition, (err) => {
@@ -127,6 +143,7 @@ export async function toggleTracking(ctx, btn) {
       if (err.code !== 1 && high && !retried && !T.pos) { retried = true; navigator.geolocation.clearWatch(T.watch); return start(false); }
       if (T.pos) return; // ya hay posición: un fallo puntual no interrumpe el seguimiento
       stop();
+      console.warn("[geoloc]", err.code, err.message);
       toast(geoError(err));
     }, { enableHighAccuracy: high, timeout: high ? 10000 : 20000, maximumAge: 5000 });
   };

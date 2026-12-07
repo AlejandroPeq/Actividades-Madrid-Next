@@ -17,7 +17,7 @@
    · En la escena: estética de plano de transporte (color oficial de cada
      línea con filete, caminos a pie en puntos, salida y destino marcados).
    ========================================================================= */
-import { el, icon as calciteIcon, nf, toast } from "./dom.js";
+import { el, icon as calciteIcon, nf, toast, stepNav } from "./dom.js";
 
 /**
  * Iconos: Calcite no tiene metro, tren ni tranvía (y algunos otros nombres no
@@ -778,6 +778,16 @@ async function drawNear(ctx, dest, p, color, label) {
 let pendingOid = null;
 /** Abre «Cómo llegar» para una actividad (ficha, detalle móvil, Descubre…). */
 let backPanel = null; // panel desde el que se abrió (para volver a la ficha en móvil)
+/** Estaciones de metro, metro ligero y Cercanías más próximas a un punto {lon, lat}. */
+export async function nearestRail(ctx, p, { max = 700, k = 2 } = {}) {
+  if (!BASE) BASE = ctx.conf.transport?.base ?? "https://services5.arcgis.com/UxADft6QPcvFyDU1/arcgis/rest/services/";
+  const net = await loadNetwork();
+  const seen = new Set();
+  return net.list.map((n) => ({ n, d: dist(n, p) })).filter((x) => x.d <= max).sort((a, b) => a.d - b.d)
+    .filter((x) => (seen.has(x.n.name) ? false : seen.add(x.n.name))).slice(0, k)
+    .map(({ n, d }) => ({ name: n.name, mode: n.mode, d, lines: [...n.lines].map((l) => lineLook(n.mode, l)) }));
+}
+
 export async function openTransit(ctx, oid) {
   pendingOid = oid;
   if (ctx.app.activePanel && ctx.app.activePanel !== "transit") backPanel = ctx.app.activePanel;
@@ -884,15 +894,19 @@ export async function mount(root, ctx) {
     const d = dest();
     head.replaceChildren();
     backBar.replaceChildren();
+    // El «volver» vive en la cabecera del panel, en la línea superior al título (como una miga de pan)
+    const kicker = root.closest(".panel")?.querySelector(".panel__kicker");
+    if (kicker) { kicker.dataset.txt ??= kicker.textContent; kicker.replaceChildren(kicker.dataset.txt); }
     if (!d) { head.append(el("p", "empty", "Elige una actividad y pulsa «Cómo llegar» en su ficha.")); return; }
     // Volver a la ficha de la actividad (en el panel en móvil; flotante en escritorio)
-    const back = el("button", "trv-back", null, { type: "button" });
-    back.append(icon("chevron-left"), el("span", null, "Ver la ficha de la actividad"));
+    const back = el("button", kicker ? "panel__crumb" : "trv-back", null, { type: "button" });
+    back.append(icon("chevron-left"), el("span", null, "Ficha de la actividad"));
+    back.title = "Volver a la ficha de la actividad";
     back.addEventListener("click", async () => {
       if (ctx.isMobile?.()) { const { showActivityDetail } = await import("./detail.js"); showActivityDetail(ctx, d.r.oid, { panel: backPanel ?? "search" }); }
       else { const { openActivityCard } = await import("./symbology.js"); openActivityCard(ctx, d.r.oid, { fly: true }); }
     });
-    backBar.append(back);
+    if (kicker) kicker.replaceChildren(back); else backBar.append(back);
     const main = el("div", "trv-head__main");
     const t = el("div", "trv-head__t");
     const place = el("span", "trv-head__place");
@@ -1030,12 +1044,13 @@ export async function mount(root, ctx) {
     ["car", "Coche", "car", "Por el callejero"],
   ];
   const NAMES = Object.fromEntries(MODE_Q.map(([id, label]) => [id, label]));
+  /** Navegación entre las dos preguntas, con la misma interfaz que el resto del visor. */
   function qHead(n) {
-    const h = el("div", "disc__head");
-    const dots = el("div", "disc__dots");
-    for (let k = 0; k < 2; k++) dots.append(el("i", k < n ? "is-done" : k === n ? "is-on" : ""));
-    h.append(el("span", "disc__step", `Pregunta ${n + 1} de 2`), dots);
-    return h;
+    return stepNav({
+      pos: n + 1, total: 2, text: "preguntas",
+      onPrev: n === 1 ? () => { stopPicking(); S.step = "modes"; renderPlan(); } : null, prevLabel: "Pregunta anterior",
+      onNext: n === 0 && (S.draftModes ?? S.modes)?.size && S.origin ? () => { S.modes = new Set(S.draftModes ?? S.modes); S.draftModes = null; S.step = "origin"; renderPlan(); } : null, nextLabel: "Pregunta siguiente",
+    });
   }
   const qOpt = (ic, title, sub, sel, fn, cls = "") => {
     const b = el("button", `disc__opt${sel ? " is-sel" : ""}${cls}`, null, { type: "button" });
@@ -1095,10 +1110,7 @@ export async function mount(root, ctx) {
       qOpt("subway", "Una estación", "Metro, Cercanías o Metro Ligero", S.searchOpen, () => { S.searchOpen = true; renderPlan(); planBox.querySelector(".tr-search input")?.focus(); }),
       qOpt("cursor-click", S.picking ? "Pulsa en la escena…" : "Un punto de la escena", S.picking ? "Pulsa otra vez aquí para cancelar" : "Pulsa en el mapa el punto de salida", !!S.picking, pickOnScene),
     );
-    const back = el("button", "disc__back", null, { type: "button", "aria-label": "Pregunta anterior" });
-    back.append(icon("chevron-left"), el("span", null, "Atrás"));
-    back.addEventListener("click", () => { stopPicking(); S.step = "modes"; renderPlan(); });
-    box.append(qHead(1), el("h3", "disc__title", "¿Desde dónde sales?"), opts, search, back);
+    box.append(qHead(1), el("h3", "disc__title", "¿Desde dónde sales?"), opts, search);
     return box;
   }
   const resBox = () => planBox.querySelector(".trv-plan__res");

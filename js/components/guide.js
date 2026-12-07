@@ -4,28 +4,38 @@
    · Foco (spotlight) que se desliza hasta cada control.
    · Cursor animado que viaja hasta el control y "pulsa" con una onda,
      en bucle mientras el paso está activo.
-   · Tarjeta con progreso, navegación (botones o ← → Esc) y "Probar
-     ahora", que ejecuta de verdad la herramienta.
+   · Tarjeta con progreso y navegación (botones o ← → Esc).
+   · En móvil la tarjeta es grande y cada paso muestra el proceso animado
+     en un teléfono en miniatura, con sus pasos numerados.
    · Se lanza sola en la primera visita y desde Ayuda → Guía interactiva.
    ========================================================================= */
 import { el, icon } from "./dom.js";
+import { tiloSvg, tiloAvatar } from "./tilo.js";
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Guía corta para móvil: centrada en buscar y encontrar. */
+/**
+ * Guía para móvil, en el orden en que se usa el visor: moverse, tocar una
+ * actividad, la hoja inferior, las cinco herramientas de la barra (de
+ * izquierda a derecha), cómo llegar y los controles de la escena.
+ * Cada paso lleva una demostración animada del proceso (un teléfono en miniatura).
+ */
 function mobileSteps(ctx) {
-  const open = (id) => () => ctx.openPanel(id);
   const close = () => ctx.openPanel(null);
+  const tab = (id) => `#mobileTabs [data-tool="${id}"]`;
   return [
-    { section: "Empezar", title: "Encuentra qué hacer en Madrid", text: "Te enseño lo esencial en 30 segundos. Avanza con los botones o salta desde el índice.", demo: "intro", before: close },
-    { section: "Empezar", title: "Muévete por la ciudad", text: "Un dedo para desplazarte, dos para girar e inclinar, y pellizca para acercarte.", demo: "navigate", before: close },
-    { section: "Empezar", title: "Toca un marcador", text: "Cada marcador es un lugar; el número indica cuántas actividades hay. Tócalo para ver la ficha y pasa de una a otra con las flechas.", demo: "popup", before: close },
-    { section: "Encontrar", target: '#mobileTabs [data-tool="discover"]', title: "Descubre qué hacer", text: "Escribe lo que te apetece o elige un plan rápido, y te proponemos una ruta con actividades reales de ese día.", anim: "click", demo: "discover", before: close, try: open("discover") },
-    { section: "Encontrar", target: '#mobileTabs [data-tool="search"]', title: "Buscar actividades", text: "Escribe lo que buscas y abre «Filtros» si los necesitas: zona, cuándo, gratis, temática, público u horario.", anim: "click", demo: "search", before: close, try: open("search") },
-    { section: "Encontrar", target: '#mobileTabs [data-tool="calendar"]', title: "Agenda", text: "Elige un día y verás qué hay; los filtros son los mismos que en Buscar.", anim: "click", demo: "calendar", before: close, try: open("calendar") },
-    { section: "Encontrar", title: "Cómo llegar", text: "Desde la ficha de una actividad: eliges con qué medios te mueves y desde dónde sales, comparas los tiempos orientativos y ves el transporte cercano agrupado por medio.", demo: "trquiz", before: close },
-    { section: "Encontrar", target: "#sidePanel", title: "La hoja inferior", text: "Las herramientas se abren en esta hoja: arrástrala desde la barra superior para verla entera o para ver más mapa.", anim: "pulse", demo: "layers", before: async () => { await ctx.openPanel("search"); } },
-    { section: "Más", target: '#mobileTabs [data-tool="guide"]', title: "¡Listo!", text: "Vuelve a esta ayuda cuando quieras desde aquí.", anim: "pulse", demo: "outro", before: close },
+    { section: "Empezar", title: "Hola, soy Tilo", text: "Tu guía en Actividades Madrid. Te enseño lo esencial en un minuto y, cuando actives tu ubicación, te avisaré de lo que tengas cerca. Avanza con «Siguiente» o salta a cualquier paso desde el índice.", demo: "tilo", before: close },
+    { section: "Empezar", title: "Muévete por la ciudad", text: "Con los dedos, como en cualquier mapa del móvil.", demo: "m-touch", before: close },
+    { section: "Empezar", title: "Toca una actividad", text: "Cada marcador es un lugar y su número indica cuántas actividades hay. Al tocarlo, la ficha se abre abajo y el mapa se centra en planta con los nombres de las calles.", demo: "m-marker", before: close },
+    { section: "Empezar", title: "La hoja inferior", text: "Todo se abre en una hoja que puedes arrastrar con el dedo. Arriba a la derecha tiene los botones de ampliar o reducir y de cerrar.", demo: "m-sheet", before: close },
+    { section: "Herramientas", target: tab("discover"), title: "Descubre", text: "Te proponemos un plan con actividades reales de ese día, ordenadas por horario y cercanía.", anim: "pulse", demo: "m-discover", before: close },
+    { section: "Herramientas", target: tab("search"), title: "Buscar", text: "Los filtros (cuándo, dónde, temática, precio y horario) son los mismos en todas las herramientas.", anim: "pulse", demo: "m-search", before: close },
+    { section: "Herramientas", target: tab("calendar"), title: "Agenda", text: "El día que elijas queda como filtro común: también lo verás en Buscar.", anim: "pulse", demo: "m-calendar", before: close },
+    { section: "Herramientas", target: tab("weather"), title: "Tiempo", text: "La previsión de Madrid por horas y por días, emulada sobre la ciudad.", anim: "pulse", demo: "m-weather", before: close },
+    { section: "Herramientas", target: "#btnFavs", title: "Marcados", text: "Pulsa el marcador con «+» de cualquier actividad para guardarla. Arriba, en el icono de marcadores, tendrás tu itinerario: ordenado por cercanía, con el transporte y lo que hay cerca de cada parada. Se borra al cerrar la pestaña.", anim: "pulse", demo: "m-marks", before: close },
+    { section: "Llegar", title: "Cómo llegar", text: "Desde la ficha de cualquier actividad. Los tiempos son orientativos.", demo: "m-route", before: close },
+    { section: "Llegar", target: ".scnav", title: "Controles de la escena", text: "A la derecha del mapa: acercar y alejar, brújula, 2D o 3D, vista inicial, tu ubicación y tu opinión. Al activar tu ubicación te digo qué actividades tienes cerca. El modo claro o noche está arriba, en la cabecera.", anim: "pulse", demo: "m-tools", before: close },
+    { section: "Llegar", target: tab("guide"), title: "¡Listo!", text: "Vuelve a esta ayuda cuando quieras desde aquí.", anim: "pulse", demo: "outro", before: close },
   ];
 }
 
@@ -35,29 +45,30 @@ function steps(ctx) {
   const open = (id) => () => ctx.openPanel(id);
   return [
     // 1 · Lo básico: escena, marcadores, barra y panel
-    { section: "Empezar", title: "Bienvenido al visor 3D", text: "Te enseño a manejarlo en un minuto. Avanza con los botones o con ← →, o salta a cualquier paso desde el índice.", demo: "intro" },
+    { section: "Empezar", title: "Hola, soy Tilo", text: "Tu guía en el visor 3D. Cuando actives tu ubicación te avisaré de lo que tengas cerca. Te enseño a manejarlo en un minuto. Avanza con los botones o con ← →, o salta a cualquier paso desde el índice.", demo: "tilo" },
     { section: "Empezar", title: "Muévete por la escena", text: "Arrastra para desplazarte, arrastra con el botón derecho para girar e inclinar, y usa la rueda para acercarte.", demo: "navigate", before: () => dock.closeAll() },
     { section: "Empezar", title: "Lee las actividades", text: "Cada marcador agrupa las actividades de un mismo lugar y muestra cuántas hay. Su color indica la más urgente (rosa: termina en ≤3 días). Haz clic para ver la ficha; con la chincheta la anclas arriba a la derecha.", demo: "popup" },
     { section: "Empezar", target: "#toolDock", title: "La barra de herramientas", text: "Todo se maneja desde aquí: Descubre, Escena 3D, El tiempo, Analizar (Indicadores y Smart Mapping) y Ayuda.", anim: "pulse", demo: "dock", before: () => dock.closeAll() },
     { section: "Empezar", target: "#sidePanel", title: "El panel lateral", text: "Las herramientas se abren aquí, en blanco para leer mejor. » lo amplía, « lo devuelve a su tamaño y la X lo cierra.", anim: "pulse", demo: "layers", before: async () => { dock.closeAll(); await ctx.openPanel("layers"); } },
     // 2 · Encontrar planes y actividades
-    { section: "Encontrar", target: ".dock__cta", title: "Descubre qué hacer", text: "Escribe lo que te apetece, elige un plan rápido o una fecha señalada, y te proponemos una ruta con actividades reales de ese día, ordenadas por horario y cercanía. «¿Por qué estas paradas?» te explica el criterio.", anim: "click", demo: "discover", before: () => dock.closeAll(), try: open("discover") },
-    { section: "Encontrar", target: ".search-trigger", title: "Busca actividades", text: "Pulsa aquí (o /) y escribe. Los resultados se reflejan en el mapa y la cámara los encuadra.", anim: "click", demo: "search", before: () => dock.closeAll(), try: open("search") },
-    { section: "Encontrar", target: "#btnCalendar", title: "Calendario", text: "Pulsa la fecha de la cabecera: el río del tiempo, el mes que brilla según la actividad y la agenda del día. Reproducir muestra la ciudad cambiar día a día.", anim: "click", demo: "calendar", before: () => dock.closeAll(), try: open("calendar") },
-    { section: "Encontrar", title: "Filtros comunes", text: "Buscar, Calendario, Indicadores y Smart Mapping comparten los mismos filtros: lo que elijas en uno se aplica en todos. En «Ámbito» puedes elegir varios distritos, barrios o secciones, o dibujar un área; con «Seleccionar en la escena» los pulsas o rodeas directamente en el mapa.", demo: "filters", before: () => dock.closeAll(), try: open("search") },
+    { section: "Encontrar", target: ".dock__cta", title: "Descubre qué hacer", text: "Escribe lo que te apetece, elige un plan rápido o una fecha señalada, y te proponemos una ruta con actividades reales de ese día, ordenadas por horario y cercanía. «¿Por qué estas paradas?» te explica el criterio.", anim: "click", demo: "discover", before: () => dock.closeAll() },
+    { section: "Encontrar", target: ".search-trigger", title: "Busca actividades", text: "Pulsa aquí (o /) y escribe. Los resultados se reflejan en el mapa y la cámara los encuadra.", anim: "click", demo: "search", before: () => dock.closeAll() },
+    { section: "Encontrar", target: "#btnCalendar", title: "Calendario", text: "Pulsa la fecha de la cabecera: el río del tiempo, el mes que brilla según la actividad y la agenda del día. Reproducir muestra la ciudad cambiar día a día.", anim: "click", demo: "calendar", before: () => dock.closeAll() },
+    { section: "Encontrar", target: "#btnFavs", title: "Marcados", text: "Pulsa el marcador con «+» de cualquier actividad para guardarla. Arriba, en el icono de marcadores, tendrás tu itinerario: ordenado por cercanía, con el transporte y lo que hay cerca de cada parada. Se borra al cerrar la pestaña.", anim: "pulse", demo: "m-marks" },
+    { section: "Encontrar", title: "Filtros comunes", text: "Buscar, Calendario, Indicadores y Smart Mapping comparten los mismos filtros: lo que elijas en uno se aplica en todos. En «Ámbito» puedes elegir varios distritos, barrios o secciones, o dibujar un área; con «Seleccionar en la escena» los pulsas o rodeas directamente en el mapa.", demo: "filters", before: () => dock.closeAll() },
     { section: "Cómo llegar", title: "Cómo llegar · dos preguntas", text: "En la ficha de cada actividad pulsa «Cómo llegar». Como en Descubre, te hacemos dos preguntas: con qué medios quieres moverte (Metro, Cercanías, Autobús EMT, BiciMAD o Coche; puedes elegir varios) y desde dónde sales (tu ubicación, una estación o un punto que pulses en la escena). Recordamos tus respuestas para la próxima vez.", demo: "trquiz", before: () => dock.closeAll() },
     { section: "Cómo llegar", title: "Compara y sigue la ruta", text: "Debajo aparece una fila por medio con su tiempo orientativo y una barra a escala: a pie (punteado), esperas (gris) y cada línea con su color. Si combinar medios es más rápido, verás también «Combinado». Elige una fila para ver su itinerario y pulsa cualquier tramo para destacarlo en la escena. Arriba puedes cambiar los medios o la salida sin empezar de cero.", demo: "trcompare", before: () => dock.closeAll() },
     { section: "Cómo llegar", title: "Transporte cercano", text: "La segunda pestaña reúne lo que hay alrededor de la actividad, agrupado por medio (Metro, Cercanías, Bus EMT, Interurbano, BiciMAD) con cuántas hay y a qué distancia está la más cercana. Abre sólo el bloque que te interese y pulsa una estación o parada: verás sus líneas, el acceso y el camino por las calles hasta la actividad. Datos del Consorcio Regional de Transportes.", demo: "trnear", before: () => dock.closeAll() },
     // 3 · La escena
-    { section: "Escena 3D", target: '[data-tool="layers"]', title: "Capas, mapas base y leyenda", text: "Pulsa «Escena 3D»: ordena las capas arrastrándolas y ajusta su transparencia, cambia el mapa base (con sesión, también Google Photorealistic 3D) y consulta la leyenda.", anim: "click", demo: "layers", before: () => dock.closeAll(), try: open("layers") },
-    { section: "Escena 3D", target: '[data-tool="weather"]', title: "El tiempo", text: "La escena emula el tiempo real de Madrid: sol, nubes, lluvia, nieve o niebla, y el viento como estelas en su dirección. Aquí tienes la previsión por horas y días; pulsa una hora para verla en la ciudad.", anim: "click", demo: "weather", before: () => dock.closeAll(), try: open("weather") },
+    { section: "Escena 3D", target: '[data-tool="layers"]', title: "Capas, mapas base y leyenda", text: "Pulsa «Escena 3D»: ordena las capas arrastrándolas y ajusta su transparencia, cambia el mapa base (con sesión, también Google Photorealistic 3D) y consulta la leyenda.", anim: "click", demo: "layers", before: () => dock.closeAll() },
+    { section: "Escena 3D", target: '[data-tool="weather"]', title: "El tiempo", text: "La escena emula el tiempo real de Madrid: sol, nubes, lluvia, nieve o niebla, y el viento como estelas en su dirección. Aquí tienes la previsión por horas y días; pulsa una hora para verla en la ciudad.", anim: "click", demo: "weather", before: () => dock.closeAll() },
     { section: "Escena 3D", target: ".scnav", title: "Controles de la escena", text: "Arriba a la derecha: acercar y alejar, brújula, vista cenital o 3D, vista inicial, tu ubicación y el botón para darnos tu opinión.", anim: "pulse", before: () => dock.closeAll() },
     // 4 · Analizar
-    { section: "Analizar", target: '[data-tool="analysis"]', title: "Indicadores", text: "Cifras y gráficos de las actividades filtradas. Selecciona una celda del calendario de calor y sus actividades se destacan en la escena; exporta la selección a CSV.", anim: "click", demo: "heat", before: () => dock.toggle("Analizar", true), try: open("analysis") },
-    { section: "Analizar", target: '[data-tool="viz"]', title: "Smart Mapping", text: "Con los filtros comunes arriba, elige cómo representar las actividades: marcadores, columnas 3D, mapa de calor o zonas 3D por distrito, barrio o sección.", anim: "click", demo: "columns", before: () => dock.toggle("Analizar", true), try: open("viz") },
-    { section: "Analizar", target: '[data-tool="viz"]', title: "Red Viva", text: "Pestaña de Smart Mapping: una red de partículas cuya altura muestra dónde se concentran las actividades. Se genera sobre el ámbito de los filtros (elige un barrio y la malla se calcula para él) y puedes ajustar altura, suavizado, estilo, paleta y animación.", anim: "click", demo: "mesh", before: () => dock.toggle("Analizar", true), try: async () => { await ctx.openPanel("viz"); ctx.app.panels.get("viz")?.api?.selectTab?.("live"); (await import("./volume.js")).showVolume(ctx, true); } },
+    { section: "Analizar", target: '[data-tool="analysis"]', title: "Indicadores", text: "Cifras y gráficos de las actividades filtradas. Selecciona una celda del calendario de calor y sus actividades se destacan en la escena; exporta la selección a CSV.", anim: "click", demo: "heat", before: () => dock.toggle("Analizar", true) },
+    { section: "Analizar", target: '[data-tool="viz"]', title: "Smart Mapping", text: "Con los filtros comunes arriba, elige cómo representar las actividades: marcadores, columnas 3D, mapa de calor o zonas 3D por distrito, barrio o sección.", anim: "click", demo: "columns", before: () => dock.toggle("Analizar", true) },
+    { section: "Analizar", target: '[data-tool="viz"]', title: "Red Viva", text: "Pestaña de Smart Mapping: una red de partículas cuya altura muestra dónde se concentran las actividades. Se genera sobre el ámbito de los filtros (elige un barrio y la malla se calcula para él) y puedes ajustar altura, suavizado, estilo, paleta y animación.", anim: "click", demo: "mesh", before: () => dock.toggle("Analizar", true) },
     // 5 · Más
-    { section: "Más", target: "#btnCommand", title: "Paleta de comandos", text: "Ctrl K abre cualquier panel, herramienta o distrito al instante.", anim: "click", before: () => dock.closeAll(), try: () => ctx.openCommand() },
+    { section: "Más", target: "#btnCommand", title: "Paleta de comandos", text: "Ctrl K abre cualquier panel, herramienta o distrito al instante.", anim: "click", before: () => dock.closeAll() },
     { section: "Más", target: "#authSlot", title: "Tu sesión", text: "Inicia sesión con ArcGIS para acceder al contenido de tu organización, a Google 3D y a la IA de ArcGIS en Descubre.", anim: "pulse" },
     { section: "Más", title: "¡Listo!", text: "Repite la guía cuando quieras desde Ayuda → Cómo se usa o con la tecla G.", demo: "outro", before: () => dock.closeAll() },
   ];
@@ -177,14 +188,50 @@ function canvasDemo(kind) {
   return d;
 }
 
+/**
+ * Demostraciones para móvil: un teléfono en miniatura que reproduce el proceso
+ * (dedo, hoja inferior, mapa) y, al lado, los pasos numerados que se van
+ * iluminando al compás. Todo con CSS: sin coste para la escena.
+ */
+const PHONE = {
+  "m-touch": { finger2: true, steps: ["Un dedo: desplázate", "Dos dedos: gira e inclina", "Pellizca: acerca o aleja"] },
+  "m-marker": { sheet: '<b class="t"></b><p class="ring"></p><i></i><i class="s"></i><span class="btns"><em></em><em></em></span>', steps: ["Toca un marcador", "La ficha se abre abajo", "Recorre las actividades de ese punto"] },
+  "m-sheet": { sheet: '<b class="t"></b><i></i><i class="s"></i><i></i><i class="s"></i><i></i>', steps: ["Arrastra hacia arriba: hoja completa", "Hacia abajo: más mapa", "Suéltala abajo del todo para cerrarla"] },
+  "m-discover": { tab: 0, sheet: '<span class="inp"><s></s></span><i></i><i class="s"></i>', map: '<svg class="route" viewBox="0 0 132 110"><path pathLength="100" d="M22 78 Q 48 30 70 58 T 112 30"/></svg><i class="stop s1"></i><i class="stop s2"></i><i class="stop s3"></i>', steps: ["Pulsa «Descubre»", "Escribe lo que te apetece", "Recibe una ruta con paradas"] },
+  "m-search": { tab: 1, sheet: '<span class="inp"><s></s></span><span class="chips"><em></em><em></em><em></em></span><i class="row"></i><i class="row"></i>', steps: ["Pulsa «Buscar»", "Escribe o abre «Filtros»", "El mapa encuadra los resultados"] },
+  "m-calendar": { tab: 2, sheet: '<span class="grid">' + Array.from({ length: 14 }, (_, i) => `<em${i === 9 ? ' class="d"' : ""}></em>`).join("") + '</span><i class="row"></i>', steps: ["Pulsa «Agenda»", "Elige un día", "Verás sólo lo de ese día"] },
+  "m-weather": { tab: 3, sheet: '<b class="t"></b><span class="hours"><em></em><em></em><em class="h"></em><em></em><em></em></span>', map: '<span class="rain"></span>', steps: ["Pulsa «Tiempo»", "Mira la previsión por horas", "Pulsa una hora: la ciudad la emula"] },
+  "m-route": { sheet: '<b class="t"></b><span class="btns"><em></em><em class="go"></em></span><span class="chips"><em></em><em></em><em></em></span><i class="row"></i>', map: '<svg class="route" viewBox="0 0 132 110"><path pathLength="100" d="M18 86 L 40 70 Q 62 40 84 50 T 108 26"/></svg><i class="stop s3"></i>', steps: ["En la ficha, pulsa «Cómo llegar»", "Elige medios y desde dónde sales", "Compara los tiempos orientativos"] },
+  "m-marks": { head: '<i class="favs"><s></s></i>', sheet: '<i class="row mkr"><b></b></i><i class="row mkr"><b></b></i><i class="row mkr"><b></b></i><span class="itin"><em class="n1"></em><s></s><em class="n2"></em><s></s><em class="n3"></em></span>', steps: ["Pulsa el marcador «+» de una actividad", "Abre «Marcados», arriba", "Tu itinerario, ordenado por cercanía"] },
+  "m-tools": { map: '<span class="me"></span><span class="fbcard"><em></em><em></em><em></em></span>', steps: ["Tu ubicación, en vivo", "Modo claro o noche", "Cuéntanos tu opinión"] },
+};
+
+function phoneDemo(kind) {
+  const P = PHONE[kind];
+  const d = el("div", `gdemo gdemo--phone gph--${kind.slice(2)}`, null, { "aria-hidden": "true" });
+  const tabs = Array.from({ length: 5 }, (_, i) => `<i class="${i === 0 ? "cta" : ""}${i === P.tab ? " on" : ""}"></i>`).join("");
+  d.innerHTML = `<div class="gph" style="--tab:${P.tab ?? 0}">
+    <div class="gph__head"><b></b>${P.head ?? ""}<i class="mode"></i></div>
+    <div class="gph__map"><div class="gph__city"><i class="mk a">3</i><i class="mk b">8</i><i class="mk c">5</i>${P.map ?? ""}</div></div>
+    <div class="gph__ctl"><i></i><i></i><i class="loc"></i><i class="fb"></i></div>
+    ${P.sheet != null ? `<div class="gph__sheet"><u></u>${P.sheet}</div>` : ""}
+    <div class="gph__tabs">${tabs}</div>
+    <span class="gph__finger"></span>${P.finger2 ? '<span class="gph__finger gph__finger--2"></span>' : ""}
+  </div>
+  <ol class="gph__steps">${P.steps.map((t) => `<li>${t}</li>`).join("")}</ol>`;
+  return d;
+}
+
 /** Pequeñas animaciones ilustrativas (CSS puro, sin coste para la escena). */
 function demo(kind) {
   if (!kind) return null;
   if (kind === "mesh" || kind === "columns") return canvasDemo(kind);
+  if (PHONE[kind]) return phoneDemo(kind);
   const d = el("div", `gdemo gdemo--${kind}`, null, { "aria-hidden": "true" });
   const cells = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
   const html = {
     intro: '<span class="gd-logo"></span><span class="gd-orbit"></span>',
+    tilo: `<span class="gd-orbit"></span><span class="gd-tilo tilo">${tiloSvg()}</span><span class="gd-bubble">¡Hola!</span>`,
     navigate: '<div class="gd-map"></div><div class="gd-mouse"><b class="l"></b><b class="r"></b><b class="w"></b></div><span class="gd-label"><em class="a">arrastrar</em><em class="b">girar</em><em class="c">zoom</em></span>',
     popup: '<div class="gd-map"></div><span class="gd-pin c"></span><span class="gd-pin k"></span><span class="gd-pin c2"></span><span class="gd-card"><i></i><i></i><i></i></span><span class="gd-hand"></span>',
     dock: '<div class="gd-dock"><span></span><span class="o"><i></i><i></i><i></i></span><span></span><span></span></div>',
@@ -244,13 +291,14 @@ export function startGuide(ctx) {
   indexBox.hidden = true;
   const actions = el("div", "guide__actions");
   const prev = el("button", "guide__btn", "Anterior", { type: "button" });
-  const tryBtn = el("button", "guide__btn guide__btn--try", null, { type: "button" });
-  tryBtn.append(icon("tour"), el("span", null, "Probar ahora"));
   const next = el("button", "guide__btn guide__btn--primary", "Siguiente", { type: "button" });
   const skip = el("button", "guide__skip", "Saltar guía", { type: "button" });
-  actions.append(prev, tryBtn, next);
+  actions.append(prev, next);
   const top = el("div", "guide__top");
-  top.append(badge, indexBtn, skip);
+  // Tilo conduce la guía: su avatar acompaña cada paso
+  const host = el("span", "guide__tilo");
+  host.append(tiloAvatar(26), el("b", null, "Tilo"));
+  top.append(host, badge, indexBtn, skip);
   card.append(progress, top, indexBox, demoBox, title, text, actions);
 
   // Índice agrupado por secciones: salto directo a cualquier paso
@@ -285,7 +333,10 @@ export function startGuide(ctx) {
     return r.width && r.height ? r : null;
   };
 
+  let placed = false;
   function place() {
+    // Primera colocación: sin transición, para que aparezca ya centrada (y no viaje desde la esquina)
+    if (!placed) root.classList.add("is-snap");
     const s = list[i];
     const r = rectOf(s.target);
     const pad = 8;
@@ -299,11 +350,33 @@ export function startGuide(ctx) {
     }
     // Tarjeta: encima del objetivo si está en la mitad inferior, debajo si no
     const vw = innerWidth, vh = innerHeight;
-    const cw = Math.min(520, vw - 24);
+    const mobile = !!ctx.isMobile?.();
+    card.classList.toggle("is-mobile", mobile);
+    const cw = mobile ? vw - 16 : Math.min(640, vw - 24);
     card.style.width = `${cw}px`;
-    const ch = card.offsetHeight;
-    let left, topPx;
-    if (!r) { left = (vw - cw) / 2; topPx = (vh - ch) / 2; }
+    let left, topPx, ch;
+    if (mobile) {
+      // Protagonista: ocupa toda la pantalla entre la cabecera y la barra inferior
+      // (que queda a la vista para señalar cada herramienta)
+      const head = document.querySelector(".app-header")?.getBoundingClientRect();
+      const tabs = document.getElementById("mobileTabs")?.getBoundingClientRect();
+      left = 8; topPx = (head?.bottom ?? 0) + 8;
+      ch = Math.max(320, (tabs?.top ?? vh) - 10 - topPx);
+      card.style.height = `${ch}px`;
+      // El teléfono de la demostración crece hasta llenar el hueco disponible
+      const ph = demoBox.querySelector(".gph");
+      if (ph) {
+        ph.style.zoom = "1";
+        const stepsH = demoBox.querySelector(".gph__steps")?.offsetHeight ?? 0;
+        const free = demoBox.clientHeight - stepsH - 44;
+        ph.style.zoom = String(Math.max(1, Math.min(1.9, free / 214, (cw - 60) / 132)).toFixed(2));
+      }
+    } else {
+      card.style.height = "";
+      ch = card.offsetHeight;
+    }
+    if (mobile) { /* ya colocada */ }
+    else if (!r) { left = (vw - cw) / 2; topPx = (vh - ch) / 2; }
     else {
       left = Math.max(12, Math.min(vw - cw - 12, r.left + r.width / 2 - cw / 2));
       topPx = r.top > vh / 2 ? r.top - ch - 26 : r.bottom + 26;
@@ -311,6 +384,7 @@ export function startGuide(ctx) {
     }
     card.style.left = `${left}px`;
     card.style.top = `${topPx}px`;
+    if (!placed) { placed = true; card.classList.add("is-placed"); void card.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("is-snap"))); }
     return { r, cardBox: { x: left + cw / 2, y: topPx + ch / 2 } };
   }
 
@@ -342,13 +416,13 @@ export function startGuide(ctx) {
     root.dataset.anim = s.anim ?? "";
     await s.before?.();
     // esperar a que el despliegue de la barra termine antes de medir
-    await new Promise((res) => setTimeout(res, s.before ? 420 : 30));
+    // (al abrir la guía en un paso sin objetivo no hay nada que medir: se muestra al instante)
+    await new Promise((res) => setTimeout(res, s.before && (placed || s.target) ? 420 : 0));
     badge.textContent = `${String(i + 1).padStart(2, "0")} / ${String(list.length).padStart(2, "0")}`;
     title.textContent = s.title;
     text.textContent = s.text;
     bar.style.width = `${((i + 1) / list.length) * 100}%`;
     prev.disabled = i === 0;
-    tryBtn.hidden = !s.try;
     next.textContent = i === list.length - 1 ? "Terminar" : "Siguiente";
     const dm = demo(s.demo);
     demoBox.replaceChildren(...(dm ? [dm] : []));
@@ -384,7 +458,6 @@ export function startGuide(ctx) {
   prev.addEventListener("click", () => show(i - 1));
   next.addEventListener("click", () => (i === list.length - 1 ? close() : show(i + 1)));
   skip.addEventListener("click", close);
-  tryBtn.addEventListener("click", async () => { await list[i].try?.(); const { r, cardBox } = place(); animateCursor(null, cardBox); void r; });
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("resize", onResize);
 

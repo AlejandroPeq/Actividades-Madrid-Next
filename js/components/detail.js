@@ -12,6 +12,8 @@ import { el, icon, nf } from "./dom.js";
 import { getAnalysisData, themeById } from "./analysis.js";
 import { openActivityCard, urgencyColor } from "./symbology.js";
 import { groupOfActivity } from "./beacons.js";
+import { favButton, setFavTarget } from "./favorites.js";
+import { themeIcon } from "./themeicons.js";
 
 const DAY = 864e5;
 const fmtLong = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long" });
@@ -67,7 +69,8 @@ export async function showActivityDetail(ctx, oid, { group = null, panel = null,
   const shut = el("button", "icon-btn", null, { type: "button", "aria-label": "Cerrar", title: "Cerrar" });
   shut.append(icon("x", "m"));
   shut.addEventListener("click", () => { sizeWatch.disconnect(); ctx.highlightActivities?.([]); ctx.openPanel(null); });
-  tools.append(sizeBtn, shut);
+  const fav = favButton(oid, "icon-btn");
+  tools.append(fav, sizeBtn, shut);
   head.append(back, tools);
   const body = el("div", "adetail__body");
   const actions = el("div", "adetail__actions");
@@ -91,6 +94,7 @@ export async function showActivityDetail(ctx, oid, { group = null, panel = null,
     const th = themeById(r.theme);
     d.style.setProperty("--urg", urgencyColor(daysLeft));
     d.setAttribute("aria-label", r.title || "Actividad");
+    setFavTarget(fav, S.oid);
     window.dispatchEvent(new CustomEvent("amv:selected", { detail: { oid: S.oid } }));
     ctx.highlightActivities?.([S.oid]);
     // Para ubicarse: vista en planta (2D) sobre el callejero, centrada encima de la hoja
@@ -134,7 +138,7 @@ export async function showActivityDetail(ctx, oid, { group = null, panel = null,
     const kicker = el("div", "adetail__kicker");
     const tag = el("span", "adetail__theme", th.title);
     tag.style.setProperty("--c", th.color);
-    kicker.append(tag, el("span", "adetail__state", r.estado ?? ""));
+    kicker.append(themeIcon(r.theme, 28), tag, el("span", "adetail__state", r.estado ?? ""));
     const title = el("h3", "adetail__title", r.title || "Actividad");
 
     // Cuenta atrás animada + fechas

@@ -11,6 +11,7 @@
      vista (si la capa es de puntos).
    ========================================================================= */
 import { el, icon, toast } from "./dom.js";
+import { tiloAvatar, tiloSvg } from "./tilo.js";
 
 const FB = { layer: null, box: null, ctx: null, rating: 0, cat: null, sending: false };
 
@@ -82,6 +83,7 @@ export async function openFeedback(ctx) {
   FB.ctx = ctx;
   if (FB.box) return close();
   window.dispatchEvent(new CustomEvent("amv:overlay", { detail: "feedback" }));
+  if (ctx.isMobile?.() && ctx.app.activePanel) ctx.openPanel(null); // en móvil, opinión y herramientas no conviven
   FB.rating = 0; FB.cat = "general"; // «En general» marcado por defecto
   const configured = !!(ctx.conf.feedback?.itemId || ctx.conf.feedback?.url);
 
@@ -89,7 +91,10 @@ export async function openFeedback(ctx) {
   const head = el("div", "fb__head");
   const x = el("button", "fb__x", null, { type: "button", "aria-label": "Cerrar" });
   x.append(icon("x"));
-  head.append(el("strong", null, "¿Qué te parece el visor?"), x);
+  // Tilo recibe la opinión
+  const who = el("div", "fb__who");
+  who.append(el("strong", null, "¿Qué te parece el visor?"), el("small", null, "Soy Tilo. Cuéntamelo con confianza: me ayuda a mejorar."));
+  head.append(tiloAvatar(42), who, x);
   const body = el("div", "fb__body");
 
   const faces = el("div", "fb__faces", null, { role: "radiogroup", "aria-label": "Valoración" });
@@ -118,8 +123,8 @@ export async function openFeedback(ctx) {
   more.append(inner);
 
   const done = el("div", "fb__done", null, { "aria-live": "polite" });
-  done.innerHTML = `<svg viewBox="0 0 52 52" width="64" height="64" aria-hidden="true"><circle cx="26" cy="26" r="23" class="fb-done__ring"/><path d="M15 27 l7 7 l15 -16" class="fb-done__check"/></svg>
-    ${Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg"></i>`).join("")}<strong>¡Gracias!</strong><span>Tu opinión nos ayuda a mejorar el visor.</span>`;
+  done.innerHTML = `<span class="tilo fb__tilo" style="--s:84px">${tiloSvg()}</span>
+    ${Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg"></i>`).join("")}<strong>¡Muchas gracias!</strong><span>Tilo ha recibido tu opinión. Nos ayuda a mejorar el visor.</span>`;
 
   body.append(faces, hint, more, done);
   box.append(head, body);
@@ -167,7 +172,7 @@ export async function openFeedback(ctx) {
       if (!r || r.error) throw new Error(r?.error?.message ?? "No se pudo guardar");
       try { localStorage.setItem("amv:fbLast", String(Date.now())); } catch { /* modo privado */ }
       box.classList.add("is-done");
-      setTimeout(close, 2600);
+      setTimeout(close, 3400);
     } catch (err) {
       console.error("[feedback]", err);
       box.classList.add("is-error");

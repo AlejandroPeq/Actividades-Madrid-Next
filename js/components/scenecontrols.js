@@ -10,6 +10,7 @@
    Configurable en conf.ui.sceneControls.
    ========================================================================= */
 import { el, icon } from "./dom.js";
+import { toggleTracking } from "./geoloc.js"; // ya cargado: la petición de ubicación sale en el mismo gesto del usuario
 
 const ALL = ["zoom", "compass", "tilt", "home", "locate", "feedback"];
 
@@ -70,7 +71,7 @@ export async function initSceneControls(ctx) {
   if (list.includes("home") && home) extra.push(btn("home", "home", "Vista inicial", () => view.goTo(home, { duration: 1200 }).catch(() => {})));
   if (list.includes("locate") && navigator.geolocation) {
     // Seguimiento en vivo: símbolo animado que se mueve con el usuario (sólo en el dispositivo)
-    const b = btn("locate", "gps-on", "Mi ubicación", async () => (await import("./geoloc.js")).toggleTracking(ctx, b));
+    const b = btn("locate", "gps-on", "Mi ubicación", () => toggleTracking(ctx, b));
     extra.push(b);
   }
   if (extra.length) group(...extra);

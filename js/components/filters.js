@@ -133,6 +133,50 @@ export async function sectionOfRows() {
 }
 export const getSections = () => loadSections();
 
+// -------------------------------------------------------------------------
+// Límites nombrados en una búsqueda de texto (distrito, barrio o código postal)
+// -------------------------------------------------------------------------
+const flat = (s) => (s ?? "").toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+/** Nombres de una sola palabra que también son palabras corrientes en los títulos («centro», «sol»…). */
+function commonWords() {
+  if (F.common) return F.common;
+  const n = new Map();
+  for (const r of F.data.rows) for (const w of new Set(flat(r.title).split(" "))) n.set(w, (n.get(w) ?? 0) + 1);
+  return (F.common = new Set([...n].filter(([, k]) => k >= 12).map(([w]) => w)));
+}
+/**
+ * Límites cuyo nombre aparece en el texto buscado. Un nombre de una sola palabra
+ * que además es corriente en los títulos sólo cuenta si es toda la búsqueda
+ * (para que «centro cultural» no resalte el distrito Centro).
+ */
+export async function unitsInText(text) {
+  const q = flat(text).replace(/^(?:(?:barrio|distrito|zona|cp|c p|codigo postal|en|de|del|el|la)\s)+/, "");
+  if (q.length < 3 || !F.data) return [];
+  const pad = ` ${q} `, out = [], seen = new Set();
+  const test = (name) => {
+    const k = flat(name);
+    if (k.length < 3 || !pad.includes(` ${k} `)) return false;
+    return k === q || k.includes(" ") || !commonWords().has(k);
+  };
+  for (const [level, kind] of [["district", "Distrito"], ["barrio", "Barrio"]]) {
+    for (const u of await unitsOf(level)) if (u.geometry && test(u.name) && !seen.has(`${kind}${u.name}`)) { seen.add(`${kind}${u.name}`); out.push({ kind, name: u.name, geometry: u.geometry }); }
+  }
+  const cps = q.match(/\b\d{5}\b/g);
+  if (cps) for (const z of await loadPostal()) if (cps.includes(z.code)) out.push({ kind: "C.P.", name: z.code, geometry: z.geometry });
+  return out.slice(0, 6);
+}
+/** Dibuja (o quita, con lista vacía) el contorno de los límites nombrados en la búsqueda. */
+export async function outlineSearchUnits(units = []) {
+  const view = F.ctx?.view;
+  if (!view) return;
+  if (F.searchOutlines?.length) view.graphics.removeMany(F.searchOutlines);
+  F.searchOutlines = [];
+  if (!units.length) return;
+  const Graphic = await $arcgis.import("@arcgis/core/Graphic.js");
+  F.searchOutlines = units.map((u) => new Graphic({ geometry: u.geometry, symbol: FILL(0.06), attributes: { amvSearch: true } }));
+  view.graphics.addMany(F.searchOutlines);
+}
+
 /** Catálogo de unidades de un nivel: { key, name, sub, geometry } (WGS84). */
 async function unitsOf(level) {
   if (level === "district") return F.data.districts.map((d) => ({ key: d.name, name: d.name, geometry: d.geometry }));
@@ -154,8 +198,15 @@ async function loadPostal() {
   const c = F.ctx.conf.analysis?.postalCodes;
   if (!c?.url) return (F.postal = []);
   try {
-    const FeatureLayer = await $arcgis.import("@arcgis/core/layers/FeatureLayer.js");
-    const l = new FeatureLayer({ url: c.url });
+    // Si la escena ya trae la capa de códigos postales se usa esa misma (una sola fuente);
+    // si no, se consulta el servicio configurado
+    const same = (l) => l.type === "feature" && ((c.itemId && l.portalItem?.id === c.itemId) || (l.url && c.url.replace(/\/\d+$/, "") === l.url.replace(/\/\d+$/, "")));
+    let l = F.ctx.map?.allLayers.find(same);
+    if (!l) {
+      const FeatureLayer = await $arcgis.import("@arcgis/core/layers/FeatureLayer.js");
+      l = new FeatureLayer({ url: c.url });
+    }
+    F.postalFromScene = !!F.ctx.map?.allLayers.includes(l);
     const res = await l.queryFeatures({ where: c.where ?? "1=1", outFields: [c.codeField], returnGeometry: true, outSpatialReference: { wkid: 4326 }, maxAllowableOffset: 0.00002 });
     const by = new Map();
     for (const f of res.features) {
@@ -168,7 +219,7 @@ async function loadPostal() {
   return F.postal;
 }
 /** Código postal de cada actividad (se calcula una vez, al usarse). */
-async function postalOfRows() {
+export async function postalOfRows() {
   if (F.cpOf) return F.cpOf;
   const [Point, containsOperator] = await $arcgis.import(["@arcgis/core/geometry/Point.js", "@arcgis/core/geometry/operators/containsOperator.js"]);
   const cps = await loadPostal();

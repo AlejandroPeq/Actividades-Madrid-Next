@@ -14,7 +14,8 @@
      ArcGIS interpreta la petición y redacta la narrativa del plan. La ruta
      se calcula siempre con los datos reales.
    ========================================================================= */
-import { el, icon, nf, toast } from "./dom.js";
+import { el, icon, nf, toast, stepNav } from "./dom.js";
+import { themeIcon } from "./themeicons.js";
 import { getAnalysisData, THEMES, themeById } from "./analysis.js";
 import { openActivityCard } from "./symbology.js";
 import { interpret, narrate, aiStatus } from "./ai.js";
@@ -311,27 +312,42 @@ export async function mount(root, ctx) {
   const wrap = el("div", "disc");
   root.append(wrap);
 
-  function header(stepTxt) {
-    const h = el("div", "disc__head");
-    const dots = el("div", "disc__dots");
-    Q.forEach((_, k) => dots.append(el("i", k < step ? "is-done" : k === step ? "is-on" : "")));
-    h.append(el("span", "disc__step", stepTxt), dots);
-    return h;
+  // Plan rápido o fecha señalada en curso: fija algunas respuestas (las que dice su título)
+  // y el resto se pregunta, para que el plan se ajuste a cada persona
+  let preset = null; // { label, skip: Set<id de pregunta> }
+  const skipped = (k) => !!preset?.skip.has(Q[k].id);
+  const asked = () => Q.map((_, k) => k).filter((k) => !skipped(k));
+  /** Avanza o retrocede a la siguiente pregunta que haya que hacer (antes de la primera: portada). */
+  function stepBy(d) {
+    let k = step + d;
+    while (k >= 0 && k < Q.length && skipped(k)) k += d;
+    if (k < 0) return renderHome();
+    step = Math.min(Q.length - 1, k);
+    renderStep();
+  }
+
+  /** Navegación entre preguntas: ‹ atrás (o portada) · n / total · › adelante si ya está respondida. */
+  function header() {
+    const list = asked();
+    const q = Q[step];
+    const answered = q.multi ? true : q.id === "from" ? false : fromQ && { when: A.when, who: A.who, budget: A.budget, time: A.stops }[q.id] != null;
+    return stepNav({
+      pos: list.indexOf(step) + 1, total: list.length, text: "preguntas",
+      onPrev: () => stepBy(-1), prevLabel: list.indexOf(step) === 0 ? "Volver al inicio de Descubre" : "Pregunta anterior",
+      onNext: answered && step < Q.length - 1 ? () => stepBy(1) : null, nextLabel: "Pregunta siguiente",
+    });
   }
 
   function renderStep() {
     const q = Q[step];
     const box = el("div", "disc__q");
-    const back = el("button", "disc__back", null, { type: "button", "aria-label": "Pregunta anterior" });
-    back.append(icon("chevron-left"), el("span", null, "Atrás"));
-    back.addEventListener("click", () => { if (step === 0) return renderHome(); step--; renderStep(); });
     const opts = el("div", `disc__opts${q.multi ? " is-multi" : ""}`);
     for (const o of q.options) {
       // Al volver atrás se ve marcada la respuesta que se dio
       const prevAns = { when: A.when, who: A.who, budget: A.budget, time: A.stops }[q.id];
       const selected = q.multi ? A.likes.includes(o.v) : fromQ && prevAns != null && prevAns === o.v;
-      const b = el("button", `disc__opt${selected ? " is-sel" : ""}`, null, { type: "button" });
-      if (o.color) { const sw = el("span", "disc__sw"); sw.style.background = o.color; b.append(sw); }
+      const b = el("button", `disc__opt${selected ? " is-sel" : ""}`, null, { type: "button", "data-v": String(o.v), "aria-pressed": String(!!selected) });
+      if (o.color) b.append(themeIcon(o.v));
       else if (o.ic) b.append(icon(o.ic, "m"));
       const t = el("span", "disc__opttxt");
       t.append(el("strong", null, o.t));
@@ -349,34 +365,50 @@ export async function mount(root, ctx) {
       zb.addEventListener("click", () => choose(q, { v: "zone-walk" }, zb));
       opts.prepend(zb);
     }
-    box.append(header(`Pregunta ${step + 1} de ${Q.length}`), el("h3", "disc__title", q.q), opts);
+    box.append(header());
+    if (preset) { const pl = el("p", "disc__preset"); pl.append(icon("star"), el("span", null, preset.label)); box.append(pl); }
+    box.append(el("h3", "disc__title", q.q), opts);
     if (q.multi) {
       const next = el("button", "disc__next", null, { type: "button" });
       next.append(el("span", null, "Continuar"), icon("arrow-right"));
-      next.addEventListener("click", () => { step++; renderStep(); });
+      next.addEventListener("click", () => stepBy(1));
       box.append(next);
     }
     if (q.id === "when") {
       const pick = el("input", "an-select disc__date", null, { type: "date", "aria-label": "Elegir día" });
       pick.hidden = true;
-      pick.addEventListener("change", () => { if (pick.valueAsNumber) { A.when = startOfDay(pick.valueAsNumber + new Date().getTimezoneOffset() * 60000); step++; renderStep(); } });
+      pick.addEventListener("change", () => { if (pick.valueAsNumber) { A.when = startOfDay(pick.valueAsNumber + new Date().getTimezoneOffset() * 60000); stepBy(1); } });
       box.append(pick);
     }
     if (q.id === "from" && q.extra === "district") {
-      const sel = el("select", "an-select", null, { "aria-label": "Salir desde un distrito" });
-      sel.append(new Option("…o sal desde un distrito", ""), ...data.districts.map((d) => new Option(d.name, d.name)));
-      sel.addEventListener("change", () => {
-        const d = data.districts.find((x) => x.name === sel.value);
-        if (!d) return;
+      const pickDistrict = (d) => {
         const c = d.geometry.extent.center;
         A.origin = { lon: c.x, lat: c.y };
         A.originLabel = d.name;
         A.mode = "walk";
         finish();
+      };
+      // Una opción más que, al pulsarla, despliega los distritos dentro del propio panel
+      const row = el("button", "disc__opt disc__district", null, { type: "button", "aria-expanded": "false" });
+      const rt = el("span", "disc__opttxt");
+      rt.append(el("strong", null, "Desde un distrito, a pie"), el("small", null, "Elige un distrito"));
+      row.append(icon("map-pin", "m"), rt, icon("chevron-down"));
+      const dl = el("div", "disc__dlist", null, { role: "listbox", "aria-label": "Distritos" });
+      dl.hidden = true;
+      for (const d of [...data.districts].sort((a, b) => a.name.localeCompare(b.name, "es"))) {
+        const b = el("button", "disc__dopt", d.name, { type: "button", role: "option" });
+        b.addEventListener("click", () => pickDistrict(d));
+        dl.append(b);
+      }
+      row.addEventListener("click", () => {
+        const open = dl.hidden;
+        dl.hidden = !open;
+        row.classList.toggle("is-open", open);
+        row.setAttribute("aria-expanded", String(open));
+        if (open) dl.scrollIntoView({ block: "nearest", behavior: "smooth" });
       });
-      box.append(sel);
+      box.append(row, dl);
     }
-    box.append(back);
     wrap.replaceChildren(box);
   }
 
@@ -437,7 +469,7 @@ export async function mount(root, ctx) {
 
   /** Rellena las respuestas a partir de una intención (IA, intérprete o plan rápido) y calcula el plan. */
   function applyIntent(intent, { request = null, source = "local" } = {}) {
-    fromQ = false;
+    fromQ = false; preset = null;
     syncZone(); // la cámara pudo moverse desde que se abrió la portada
     Object.assign(A, {
       when: intent.when ?? startOfDay(Date.now()), who: intent.who ?? "solo",
@@ -451,6 +483,28 @@ export async function mount(root, ctx) {
     else if (zone) { A.origin = { lon: zone.lon, lat: zone.lat }; A.originLabel = `Zona visible · ${zone.name}`; }
     else { A.origin = SOL; A.originLabel = SOL.label; }
     finish();
+  }
+
+  /**
+   * Plan rápido o fecha señalada: en vez de calcular siempre el mismo plan de tres
+   * paradas, deja fijado lo que dice su título y pregunta el resto (con quién, qué
+   * apetece, presupuesto, cuánto tiempo —nº de paradas— y desde dónde se sale).
+   */
+  function startPreset(label, intent) {
+    syncZone();
+    Object.assign(A, {
+      when: intent.when ?? startOfDay(Date.now()), who: intent.who ?? null, likes: intent.likes?.length ? [...intent.likes] : [],
+      budget: intent.budget ?? null, stops: null, mode: "walk", franja: intent.franja ?? null, season: intent.season ?? null,
+      place: null, request: null, source: "local",
+    });
+    const skip = new Set(["when"]);
+    if (intent.who) skip.add("who");
+    if (intent.likes?.length) skip.add("likes");
+    if (intent.budget != null) skip.add("budget");
+    preset = { label, skip };
+    fromQ = true;
+    step = -1;
+    stepBy(1);
   }
 
   // ------------------------------------------------ Portada
@@ -523,7 +577,7 @@ export async function mount(root, ctx) {
       const ic = el("span", "disc-tile__ic"); ic.append(icon(pr.ic, "m"));
       const em = el("em");
       b.append(ic, el("strong", null, pr.t), el("small", null, pr.sub), em);
-      b.addEventListener("click", () => applyIntent({ ...pr.intent }, { request: null }));
+      b.addEventListener("click", () => startPreset(`${pr.t} · ${pr.sub}`, pr.intent));
       quick.append(b);
       return { b, em, pr };
     });
@@ -575,7 +629,7 @@ export async function mount(root, ctx) {
       const em = el("em");
       const span = `${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" }).format(x.start)} – ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" }).format(x.end)}`;
       b.append(ic, el("strong", null, x.title), el("small", null, x.current ? `Ahora · hasta el ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" }).format(x.end)}` : span), em);
-      b.addEventListener("click", () => applyIntent({ when: Math.max(today, startOfDay(x.start)), season: x.id, stops: 3 }, { request: null }));
+      b.addEventListener("click", () => startPreset(x.title, { when: Math.max(today, startOfDay(x.start)), season: x.id }));
       seasonBox.append(b);
       return { b, em, x };
     });
@@ -592,7 +646,7 @@ export async function mount(root, ctx) {
     const gtxt = el("span");
     gtxt.append(el("strong", null, "Prefiero que me preguntes"), el("small", null, `${Q.length} preguntas rápidas · cuándo, con quién, qué te apetece…`));
     guided.append(icon("list-check", "m"), gtxt, icon("chevron-right"));
-    guided.addEventListener("click", () => { refreshZone(); step = 0; fromQ = true; renderStep(); });
+    guided.addEventListener("click", () => { refreshZone(); preset = null; A.season = null; A.franja = null; A.place = null; step = 0; fromQ = true; renderStep(); });
 
     refreshZone(); // recuentos de planes rápidos y fechas señaladas (tras crear sus tarjetas)
     home.append(hero, aiBox(), zbar, el("div", "section-title", "Planes rápidos"), empty, quick,
@@ -607,7 +661,8 @@ export async function mount(root, ctx) {
     if (q.multi) {
       if (o.v === "any") A.likes = ["any"];
       else { A.likes = A.likes.filter((x) => x !== "any"); A.likes = A.likes.includes(o.v) ? A.likes.filter((x) => x !== o.v) : [...A.likes, o.v]; }
-      renderStep();
+      // Se marca en el sitio, sin volver a pintar la pregunta (sin saltos ni animación)
+      for (const x of wrap.querySelectorAll(".disc__opt[data-v]")) { const on = A.likes.includes(x.dataset.v); x.classList.toggle("is-sel", on); x.setAttribute("aria-pressed", String(on)); }
       return;
     }
     if (q.id === "when") {
@@ -631,7 +686,7 @@ export async function mount(root, ctx) {
       return finish();
     }
     btn.classList.add("is-sel");
-    setTimeout(() => { step++; renderStep(); }, 160);
+    setTimeout(() => stepBy(1), 160);
   }
 
   async function finish() {
@@ -692,7 +747,8 @@ export async function mount(root, ctx) {
       tourBtn.append(icon("play", "m"), el("span", null, "Recorrer en 3D"), el("small", null, `${res.stops.length} parada${res.stops.length === 1 ? "" : "s"}`));
       tourBtn.addEventListener("click", () => tour(ctx, res.stops, tourBtn));
       const other = el("button", "disc-act", null, { type: "button" });
-      other.append(icon("refresh"), el("span", null, "Otra propuesta"));
+      other.append(icon("refresh"), el("span", null, "Otra"));
+      other.title = "Otra propuesta";
       other.addEventListener("click", () => { seed++; finish(); });
       actions.append(tourBtn, other);
       box.append(hero, kpis, ol);
@@ -715,22 +771,23 @@ export async function mount(root, ctx) {
     }
     // Volver a las preguntas conservando las respuestas (sin repetir todo)
     if (fromQ) {
-      const edit = el("button", `disc-act${res.stops.length ? "" : " disc-act--primary"}`, null, { type: "button" });
-      edit.append(icon("chevron-left"), el("span", null, "Cambiar respuestas"));
+      const edit = el("button", "disc-act", null, { type: "button", title: "Cambiar respuestas" });
+      edit.append(icon("pencil"), el("span", null, "Cambiar"));
       edit.addEventListener("click", () => { step = Q.length - 1; renderStep(); });
       actions.append(edit);
     }
     const again = el("button", "disc-act", null, { type: "button" });
-    again.append(icon("plus"), el("span", null, "Crear nuevo plan"));
-    again.addEventListener("click", () => { clearRoute(); step = 0; fromQ = false; A.likes = []; A.request = null; A.franja = null; A.place = null; renderHome(); });
+    again.title = "Crear nuevo plan";
+    again.append(icon("plus"), el("span", null, "Nuevo"));
+    again.addEventListener("click", () => { clearRoute(); step = 0; fromQ = false; preset = null; A.season = null; A.likes = []; A.request = null; A.franja = null; A.place = null; renderHome(); });
     actions.append(again);
     if (res.stops.length) {
-      const clear = el("button", "disc-act disc-act--ghost", null, { type: "button" });
-      clear.append(icon("trash"), el("span", null, "Quitar ruta del mapa"));
+      const clear = el("button", "disc-act disc-act--ghost", null, { type: "button", title: "Quitar ruta del mapa" });
+      clear.append(icon("trash"), el("span", null, "Quitar ruta"));
       clear.addEventListener("click", () => {
         clearRoute();
         clear.disabled = true;
-        clear.querySelector("span").textContent = "Ruta quitada del mapa";
+        clear.querySelector("span").textContent = "Quitada";
         toast("Ruta quitada del mapa");
       });
       actions.append(clear);

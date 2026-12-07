@@ -222,8 +222,12 @@ async function openPanel(id) {
   side.classList.toggle("is-open", !!id);
   side.setAttribute("aria-hidden", String(!id));
   if (!id) { side.style.removeProperty("--sheet-h"); return; }
+  // En móvil, al abrir una herramienta se cierran las ventanas flotantes (opinión, fuentes…)
+  if (mqMobile.matches) window.dispatchEvent(new CustomEvent("amv:overlay", { detail: "panel" }));
 
   const entry = app.panels.get(id);
+  // En móvil, Descubre se abre siempre a pantalla completa (desde arriba)
+  if (mqMobile.matches && (id === "discover" || id === "favorites")) entry.size = "wide";
   applySize(entry.size);
   if (mqMobile.matches) side.style.setProperty("--sheet-h", entry.size === "normal" ? "58%" : "92%");
   if (!entry.mounted) await mountPanel(entry);
@@ -880,6 +884,10 @@ async function init() {
     import("./components/scenecontrols.js").then((m) => m.initSceneControls(ctx)).catch((e) => console.error("[scenecontrols]", e));
     // Modo noche / claro del mapa base y nombres de calles
     import("./components/mapmode.js").then((m) => m.initMapMode(ctx)).catch((e) => console.error("[mapmode]", e));
+    // Favoritas de la sesión (corazón de la cabecera) y asistente «Cerca de ti»
+    import("./components/favorites.js").then((m) => m.initFavorites(ctx)).catch((e) => console.error("[favorites]", e));
+    import("./components/nearby.js").then((m) => m.initNearby(ctx)).catch((e) => console.error("[nearby]", e));
+    import("./components/tilo.js").then((m) => m.initTiloReminders(ctx)).catch((e) => console.error("[tilo]", e));
     // El tiempo real se aplica a la escena desde el inicio (desactivable)
     import("./components/weather.js").then((m) => m.initWeather(ctx)).catch((e) => console.error("[weather]", e));
     // Smart Mapping inicial: ninguno salvo que se configure (el mapa de calor es opcional)

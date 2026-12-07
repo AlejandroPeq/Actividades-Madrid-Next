@@ -7,6 +7,8 @@
      gira sobre el punto, codo técnico, trazo discontinuo y una luz que
      recorre el conector. Contenido animado (cuenta atrás, línea temporal).
    ========================================================================= */
+import { favButton } from "./favorites.js";
+import { themeIcon } from "./themeicons.js";
 import { el, icon, nf } from "./dom.js";
 import { getAnalysisData, themeById } from "./analysis.js";
 import { initBeacons, urgency, markerLayer, groupByGid, groupOfActivity } from "./beacons.js";
@@ -103,14 +105,14 @@ export async function openActivityCard(ctx, oid, { fly = false, group = null } =
   // Cabecera
   const head = el("header", "acard__head");
   const kicker = el("div", "acard__kicker");
-  kicker.append(el("span", "acard__theme", theme.title), el("span", null, `${r.district}${r.barrio ? ` · ${r.barrio}` : ""}`));
+  kicker.append(themeIcon(r.theme, 24), el("span", "acard__theme", theme.title), el("span", null, `${r.district}${r.barrio ? ` · ${r.barrio}` : ""}`));
   const close = el("button", "acard__close", null, { type: "button", "aria-label": "Cerrar ficha", title: "Cerrar" });
   close.append(icon("x"));
   close.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); ctx.highlightActivities?.([]); });
   const pin = el("button", `acard__close acard__pin${pinned ? " is-on" : ""}`, null, { type: "button", "aria-pressed": String(pinned), "aria-label": pinned ? "Desanclar ficha" : "Anclar arriba a la derecha", title: pinned ? "Desanclar" : "Anclar arriba a la derecha" });
   pin.innerHTML = PIN_SVG;
   pin.addEventListener("click", (e) => { e.stopPropagation(); setPinned(ctx, !pinned); });
-  head.append(kicker, pin, close);
+  head.append(kicker, favButton(oid, "acard__close"), pin, close);
 
   // Varias actividades en el mismo punto: paginador + lista desplegable
   let stack = null;

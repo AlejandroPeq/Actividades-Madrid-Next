@@ -12,15 +12,15 @@ import { icon } from "./dom.js";
 const KEY = "amv:mapMode";
 const M = { mode: "dark", dark: null, light: null, streets: null, btn: null, shadows: null, busy: false, near: false, lighting: null, bld: null, bldRenderer: null };
 
-// Edificios en modo claro: gris muy claro con aristas finas (en modo noche, los de la escena)
-const LIGHT_BUILDINGS = { type: "simple", symbol: { type: "mesh-3d", symbolLayers: [{ type: "fill", material: { color: [232, 236, 241], colorMixMode: "replace" }, edges: { type: "solid", color: [120, 132, 150, 0.55], size: 0.6 } }] } };
+// Edificios en modo claro: gris muy claro, sin aristas (dibujarlas ralentiza la escena)
+const LIGHT_BUILDINGS = { type: "simple", symbol: { type: "mesh-3d", symbolLayers: [{ type: "fill", material: { color: [232, 236, 241], colorMixMode: "replace" } }] } };
 
 let LABEL_OPACITY = 0.55; // conf.ui.mapModes.labelOpacity
 let LABEL_SCALE = 4000;   // conf.ui.mapModes.labelScale: las etiquetas del mapa base sólo se ven más cerca de 1:4.000
 
 const STREET_TXT = {
-  dark: { color: "#a9bbdc", halo: [10, 15, 23, 0.92] },
-  light: { color: "#3b4654", halo: [255, 255, 255, 0.95] },
+  dark: { color: "#ffffff", halo: [8, 12, 19, 1] },
+  light: { color: "#1c2530", halo: [255, 255, 255, 1] },
 };
 
 /**
@@ -58,7 +58,7 @@ function streetLabels(mode) {
   const c = STREET_TXT[mode];
   return [{
     labelExpressionInfo: { expression: "Proper(Lower($feature.Texto))" },
-    symbol: { type: "label-3d", symbolLayers: [{ type: "text", material: { color: c.color }, halo: { color: c.halo, size: 1.1 }, size: 7, font: { family: "Arial" } }] },
+    symbol: { type: "label-3d", symbolLayers: [{ type: "text", material: { color: c.color }, halo: { color: c.halo, size: 1.6 }, size: 8.5, font: { family: "Arial", weight: "bold" } }] },
   }];
 }
 
@@ -75,7 +75,7 @@ async function addStreets(ctx) {
     outFields: ["Texto"], minScale: cfg.minScale ?? 9000, definitionExpression: `Shape__Length > ${cfg.minLength ?? 110}`,
     elevationInfo: { mode: "on-the-ground" },
     renderer: { type: "simple", symbol: { type: "simple-line", color: [0, 0, 0, 0], width: 0 } },
-    labelingInfo: streetLabels(M.mode), labelsVisible: true, visible: false, // sólo al identificar una actividad
+    labelingInfo: streetLabels(M.mode), labelsVisible: true, visible: M.near || !!M.identifying, // al identificar una actividad o muy de cerca
   });
   ctx.map.add(M.streets, 0);
 }
@@ -137,7 +137,8 @@ export async function setMapMode(ctx, mode) {
 
 /** Al identificar una actividad: callejero con nombres y sin sombras (se restauran al cerrar la ficha). */
 function identify(ctx, on) {
-  if (M.streets) M.streets.visible = on; // callejero con nombres para ubicarse
+  M.identifying = on;
+  if (M.streets) M.streets.visible = on || M.near; // callejero con nombres para ubicarse
   const light = ctx.view?.environment?.lighting;
   if (!light) return;
   try {
@@ -155,6 +156,7 @@ export async function initMapMode(ctx) {
   const reactiveUtils = await $arcgis.import("@arcgis/core/core/reactiveUtils.js");
   reactiveUtils.watch(() => ctx.view.scale > 0 && ctx.view.scale <= LABEL_SCALE, (near) => {
     M.near = near;
+    if (M.streets) M.streets.visible = near || !!M.identifying; // nombres de calles, nítidos, también de cerca
     ctx.map.basemap?.referenceLayers?.forEach((l) => { if (l.__amvLabels) l.visible = near; });
   }, { initial: true });
   document.body.dataset.mapMode = "dark";

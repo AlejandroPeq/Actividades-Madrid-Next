@@ -30,6 +30,24 @@ export function iconButton(name, label, className = "icon-btn") {
   return b;
 }
 
+/**
+ * Navegación por pasos, igual en todo el visor: ‹ [ 2 / 5 · texto ] ›.
+ * onPrev / onNext nulos dejan la flecha desactivada.
+ */
+export function stepNav({ pos, total, text = "", onPrev = null, onNext = null, prevLabel = "Anterior", nextLabel = "Siguiente" }) {
+  const nav = el("div", "stepnav", null, { role: "group", "aria-label": `${text} ${pos} de ${total}`.trim() });
+  const arrow = (ic, label, fn) => {
+    const b = el("button", "stepnav__btn", null, { type: "button", "aria-label": label, title: label });
+    b.append(icon(ic));
+    if (fn) b.addEventListener("click", fn); else b.disabled = true;
+    return b;
+  };
+  const lbl = el("div", "stepnav__lbl");
+  lbl.append(el("b", null, `${pos} / ${total}`), el("span", null, text));
+  nav.append(arrow("chevron-left", prevLabel, onPrev), lbl, arrow("chevron-right", nextLabel, onNext));
+  return nav;
+}
+
 /** Interruptor (checkbox estilizado). */
 export function toggleSwitch(checked, label, onChange) {
   const wrap = el("label", "switch", null, { title: label });

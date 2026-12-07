@@ -71,7 +71,7 @@
       "url": "https://services-eu1.arcgis.com/UrtTdLP2PYSxwtI6/arcgis/rest/services/L%C3%ADmites_administrativos_oficiales_del_Ayuntamiento_de_Madrid/FeatureServer/1",
       "nameField": "NOMBRE"
     },
-    "postalCodes": { "url": "https://services-eu1.arcgis.com/qqueQAobFVcjHMe0/arcgis/rest/services/CP_CNIG/FeatureServer/0", "codeField": "COD_POSTAL", "where": "CODIGO_INE = 28079", "source": "CNIG · Códigos postales" }
+    "postalCodes": { "itemId": "24fec3ba25024116b982f21e1a7fcdfb", "url": "https://services.arcgis.com/oSryZQrvtpGJ3f3s/arcgis/rest/services/codigos_postales_actividades_next/FeatureServer/0", "codeField": "COD_POSTAL", "where": "1=1", "source": "Códigos postales de Madrid (capa propia, a partir de datos del CNIG)" }
   },
   "transport": {
     "_nota": "«Cómo llegar»: todo procede de los servicios públicos ArcGIS del Consorcio Regional de Transportes de Madrid (sin servicios de rutas ni créditos). La ruta en Metro, Metro Ligero y Cercanías se calcula en el navegador con los tramos de cada línea.",
@@ -162,6 +162,7 @@
     { "id": "analysis", "group": "Analizar", "order": 1, "title": "Indicadores", "icon": "graph-bar-side-by-side", "module": "analysis", "shortcut": "3", "size": "wide",   "hint": "Indicadores y gráficos de las actividades" },
     { "id": "search",   "group": "Datos", "dock": false, "title": "Buscar actividades", "icon": "search",              "module": "search",   "shortcut": "B", "size": "normal", "hint": "Texto y filtros comunes: zona, cuándo, acceso…" },
     { "id": "calendar", "group": "Datos", "dock": false, "title": "Calendario",  "icon": "calendar",               "module": "calendar", "shortcut": "K", "size": "wide",   "hint": "Todas las fechas de un vistazo" },
+    { "id": "favorites", "group": "Datos", "dock": false, "title": "Marcados", "icon": "bookmark", "module": "favorites", "size": "normal", "hint": "Tus actividades marcadas en esta sesión y su itinerario" },
     { "id": "transit",  "group": "Datos", "dock": false, "title": "Cómo llegar", "icon": "transit",            "module": "transit",  "size": "normal", "hint": "Metro, Cercanías, autobús y BiciMAD con datos del Consorcio de Transportes" },
     { "id": "info",     "group": "Ayuda", "dock": false, "title": "Información", "icon": "information",            "type": "info",       "shortcut": "4", "size": "normal", "hint": "Escena, versión y atajos" }
   ],

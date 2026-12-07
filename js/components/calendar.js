@@ -9,8 +9,8 @@
    · "Reproducir": recorre los días y el mapa muestra las actividades de
      cada día (timelapse).
    ========================================================================= */
-import { el, icon, nf } from "./dom.js";
-import { getAnalysisData } from "./analysis.js";
+import { el, icon, nf, norm } from "./dom.js";
+import { getAnalysisData, themeById } from "./analysis.js";
 import { urgencyColor } from "./symbology.js";
 import { openFromList } from "./detail.js";
 import { setMapFilter, clearMapFilter } from "./mapfilter.js";
@@ -150,7 +150,17 @@ export async function mount(root, ctx) {
     renderAgenda(); applyMap();
   });
   const agList = el("ol", "srch__list cal__list");
-  agenda.append(agTitle, agStats, agList);
+  // Buscador del listado: al llegar a la lista se queda fijo arriba; al volver hacia
+  // arriba recupera su sitio, antes de la lista (el calendario va primero)
+  const agSearch = el("div", "cal__agsearch");
+  const agInput = el("input", null, null, { type: "search", placeholder: "Buscar en este día…", "aria-label": "Buscar entre las actividades del día", autocomplete: "off" });
+  const agField = el("label", "search-box");
+  agField.append(icon("search", "s"), agInput);
+  const agCount = el("span", "cal__agcount");
+  agSearch.append(agField, agCount);
+  let agT = 0;
+  agInput.addEventListener("input", () => { clearTimeout(agT); agT = setTimeout(() => { S.q = agInput.value; renderAgenda(); }, 120); });
+  agenda.append(agTitle, agStats, agSearch, agList);
   body.append(gridBox, agenda);
   wrap.append(body);
 
@@ -227,9 +237,13 @@ export async function mount(root, ctx) {
       stat("end", dayRows.filter((r) => startOfDay(r.end ?? r.start) === S.day).length, "último día"),
       stat(null, dayRows.length ? `${Math.round((free / dayRows.length) * 100)} %` : "—", "gratis"),
     );
-    const sorted = [...list].sort((a, b) => (a.time || "99").localeCompare(b.time || "99") || a.title.localeCompare(b.title, "es"));
+    // Texto del buscador del día: título, lugar, barrio, distrito y temática
+    const tokens = norm(S.q ?? "").split(/\s+/).filter(Boolean);
+    const found = tokens.length ? list.filter((r) => { const h = norm(`${r.title} ${r.venue} ${r.barrio ?? ""} ${r.district ?? ""} ${themeById(r.theme)?.title ?? ""} ${r.free ? "gratis" : ""}`); return tokens.every((t) => h.includes(t)); }) : list;
+    agCount.textContent = tokens.length ? `${nf.format(found.length)} de ${nf.format(list.length)}` : "";
+    const sorted = [...found].sort((a, b) => (a.time || "99").localeCompare(b.time || "99") || a.title.localeCompare(b.title, "es"));
     const now = Date.now();
-    agList.replaceChildren(...sorted.slice(0, 80).map((r) => {
+    const item = (r) => {
       const days = r.end ? Math.max(0, Math.ceil((r.end - now) / DAY)) : null;
       const li = el("li", "srch__item", null, { tabindex: "0", role: "button" });
       li.style.setProperty("--urg", urgencyColor(days));
@@ -245,9 +259,23 @@ export async function mount(root, ctx) {
       li.addEventListener("click", open);
       li.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
       return li;
-    }));
-    if (sorted.length > 80) agList.append(el("li", "empty", `y ${nf.format(sorted.length - 80)} más… usa el buscador para afinar.`));
-    if (!sorted.length) agList.append(el("li", "empty", "No hay actividades para este día."));
+    };
+    // Un solo desplazamiento (el del panel): la lista crece por tandas con «Ver más»
+    const PAGE = 60;
+    let shown = 0;
+    const moreLi = el("li", "cal__more");
+    const moreBtn = el("button", "cal__morebtn", null, { type: "button" });
+    moreLi.append(moreBtn);
+    const more = () => {
+      moreLi.remove();
+      agList.append(...sorted.slice(shown, shown + PAGE).map(item));
+      shown = Math.min(sorted.length, shown + PAGE);
+      if (shown < sorted.length) { moreBtn.textContent = `Ver más (${nf.format(sorted.length - shown)} restantes)`; agList.append(moreLi); }
+    };
+    moreBtn.addEventListener("click", more);
+    agList.replaceChildren();
+    more();
+    if (!sorted.length) agList.append(el("li", "empty", tokens.length ? `Ninguna actividad de este día coincide con «${S.q.trim()}».` : "No hay actividades para este día."));
   }
 
   function applyMap() {
