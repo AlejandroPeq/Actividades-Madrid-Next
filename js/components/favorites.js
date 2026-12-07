@@ -32,10 +32,10 @@ function save() {
 }
 
 // Iconos propios (trazo fino, como el resto de la interfaz): marcador con «+»
-// para añadir, marcador relleno con ✓ cuando ya está marcada y pila de marcadores para la sección
+// para añadir, marcador con «−» cuando ya está marcada y pila de marcadores para la sección
 const BM = "M5 6.2A3.2 3.2 0 0 1 8.2 3h7.6A3.2 3.2 0 0 1 19 6.2V20a1 1 0 0 1-1.6.8L12 16.9l-5.4 3.9A1 1 0 0 1 5 20z";
-// Marcador relleno con insignia circular: «+» añadir · ✓ marcada · «−» quitar de la lista
-const GLYPH = { add: "M18 15v6M15 18h6", on: "M15.3 18.1l1.9 1.900 3.500-3.800", del: "M15 18h6" };
+// Marcador relleno con insignia circular: «+» añadir · «−» ya marcada (quitar)
+const GLYPH = { add: "M18 15v6M15 18h6", del: "M15 18h6" };
 const SVG = {
   set: '<path d="M5 7.5h9.5v13l-4.75-3.4L5 20.5z"/><path d="M8.5 7.5v-4H19v13l-4.5-3.2"/>',
   setOn: '<path d="M5 7.5h9.5v13l-4.75-3.4L5 20.5z" class="fill"/><path d="M8.5 7.5v-4H19v13l-4.5-3.2"/>',
@@ -60,7 +60,7 @@ function paintFav(b) {
   b.setAttribute("aria-pressed", String(on));
   b.setAttribute("aria-label", label);
   b.title = label;
-  b.replaceChildren(mark(on ? (b.dataset.remove ? "del" : "on") : "add"));
+  b.replaceChildren(mark(on ? "del" : "add")); // ya marcada: «−» (quitar), en coral
 }
 /** Corazón para marcar una actividad; se mantiene al día en todas las vistas. */
 export function favButton(oid, className = "", { remove = false } = {}) {

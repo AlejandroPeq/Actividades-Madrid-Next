@@ -4057,3 +4057,19 @@ body.viewer .app-header { overflow-x: clip; overflow-y: visible; } /* sin desbor
 .guide__card.is-mobile.is-index .guide__actions { display: none; }
 .guide__card.is-mobile.is-index .guide__index { margin-bottom: 0; border-bottom: 0; }
 .guide__card.is-mobile.is-index .guide__demo { display: none; }
+
+/* Quitar de marcados («−»): coral de la paleta, para distinguirlo del azul de añadir */
+.favbtn[data-remove].is-on, .favbtn[data-remove].is-on:hover { color: #FF5577; }
+.side-panel .favbtn[data-remove].is-on, .side-panel .favbtn[data-remove].is-on:hover { color: #E8446A; }
+
+/* Actividad ya marcada (✓ o «−»): coral en toda la app; azul sólo para añadir */
+.favbtn.is-on, .favbtn.is-on:hover { color: #FF5577; }
+.side-panel .favbtn.is-on, .side-panel .favbtn.is-on:hover { color: #E8446A; }
+
+/* Marcadores: «+» gris para añadir · «−» azul cuando ya está marcada (sustituye al coral) */
+.favbtn, .side-panel .favbtn { color: #8a96a5; filter: none; }
+.favbtn:hover, .side-panel .favbtn:hover { color: #6E9BFF; filter: none; }
+.favbtn.is-on, .favbtn.is-on:hover, .favbtn[data-remove].is-on, .favbtn[data-remove].is-on:hover,
+.side-panel .favbtn.is-on, .side-panel .favbtn.is-on:hover,
+.side-panel .favbtn[data-remove].is-on, .side-panel .favbtn[data-remove].is-on:hover { color: #6E9BFF; }
+@media (hover: none) { .favbtn:not(.is-on):hover, .side-panel .favbtn:not(.is-on):hover { color: #8a96a5; } }
