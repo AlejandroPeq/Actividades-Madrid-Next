@@ -3965,3 +3965,6 @@ body.viewer .app-header { overflow-x: clip; overflow-y: visible; } /* sin desbor
 
 /* Cargador: logo limpio, sin filtro ni halo detrás (en móvil el filtro dejaba a veces un recuadro negro) */
 .scene-loader img { filter: none; background: none; }
+
+/* Calendario a dos columnas (escritorio): el mes se queda fijo mientras se recorre la agenda del día */
+@container (min-width: 700px) { .cal__gridbox { position: sticky; top: 2px; align-self: start; } }
