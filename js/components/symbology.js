@@ -296,10 +296,18 @@ async function startFollow(ctx) {
     card.classList.remove("is-docked");
     const w = card.offsetWidth, h = card.offsetHeight;
     const ax = p.x, ay = p.y;
-    const right = ax + 90 + w < host.width - 16;
-    const x = right ? ax + 90 : ax - 90 - w;
+    // Área libre del mapa: a la derecha del panel lateral y a la izquierda de los controles.
+    // La ficha nunca se monta sobre ellos: se pone al lado del punto que quepa y, si no, se ajusta al borde
+    const sceneEl = document.getElementById("sceneContainer");
+    const panelW = parseFloat(getComputedStyle(sceneEl).getPropertyValue("--panel-w")) || 0;
+    const x0 = panelW + 16, x1 = Math.max(x0 + w, host.width - 76);
+    const fitsRight = ax + 90 + w <= x1, fitsLeft = ax - 90 - w >= x0;
+    const right = fitsRight || !fitsLeft;
+    const x = Math.max(x0, Math.min(x1 - w, right ? ax + 90 : ax - 90 - w));
     const y = Math.max(16, Math.min(host.height - h - 96, ay - 110));
     card.style.transform = `translate(${x}px, ${y}px)`;
+    // Punto tapado por el panel (o por la propia ficha al ajustarla): sin conector
+    if (ax < panelW + 4 || (ax > x - 30 && ax < x + w + 30 && ay > y && ay < y + h)) { link.style.display = "none"; reveal(); return; }
     // Codo: diagonal desde el punto y tramo horizontal hasta la ficha
     const ex = right ? ax + 46 : ax - 46;
     const ey = Math.max(y + 22, Math.min(y + h - 22, ay - 46));
@@ -317,7 +325,14 @@ async function startFollow(ctx) {
     reveal();
   };
   place();
-  follow = reactiveUtils.watch(() => ctx.view.camera, () => { if (!raf) raf = requestAnimationFrame(place); });
+  const again = () => { if (!raf) raf = requestAnimationFrame(place); };
+  const cam = reactiveUtils.watch(() => ctx.view.camera, again);
+  // También al abrir, cerrar o ensanchar el panel lateral y al cambiar el tamaño de la ventana
+  const side = document.getElementById("sidePanel");
+  const ro = side && "ResizeObserver" in window ? new ResizeObserver(() => setTimeout(again, 30)) : null;
+  ro?.observe(side);
+  window.addEventListener("resize", again);
+  follow = { remove() { cam.remove(); ro?.disconnect(); window.removeEventListener("resize", again); } };
 }
 
 function bindCard(ctx) {

@@ -109,19 +109,30 @@ async function buildData(ctx) {
   const oidField = src.objectIdField;
   const wanted = [oidField, ...Object.values(F)].filter((f, i, a) => f && a.indexOf(f) === i && src.fields.some((x) => x.name === f));
 
-  const districtLayer = A.districts?.url ? new FeatureLayer({ url: A.districts.url }) : null;
-  const hoodLayer = A.neighborhoods?.url ? new FeatureLayer({ url: A.neighborhoods.url }) : null;
+  // Distritos y barrios: se leen del grupo «Límites administrativos» de la propia escena
+  // (por título). Sólo si la escena no los trae se consulta la URL de la configuración.
+  const group = ctx.map?.layers.find((l) => l.type === "group" && norm(l.title ?? "").includes("limites administrativos"));
+  const boundary = async (cfg, kw) => {
+    let layer = group?.layers.find((l) => l.type === "feature" && norm(l.title ?? "").includes(kw)) ?? null;
+    if (!layer && cfg?.url) layer = new FeatureLayer({ url: cfg.url });
+    if (!layer) return null;
+    await layer.load();
+    const has = (n) => n && layer.fields.some((f) => f.name === n);
+    const nameField = has(cfg?.nameField) ? cfg.nameField : layer.fields.find((f) => /^(NOMBRE|NOMDIS|NOMBAR)$/i.test(f.name))?.name;
+    return nameField ? { layer, nameField } : null;
+  };
+  const [dSrc, hSrc] = await Promise.all([boundary(A.districts, "distrito").catch(() => null), boundary(A.neighborhoods, "barrio").catch(() => null)]);
   const [dFeats, aFeats, hFeats] = await Promise.all([
-    districtLayer ? queryAll(districtLayer, { where: "1=1", outFields: [A.districts.nameField], returnGeometry: true, outSpatialReference: { wkid: 4326 } }) : [],
+    dSrc ? queryAll(dSrc.layer, { where: "1=1", outFields: [dSrc.nameField], returnGeometry: true, outSpatialReference: { wkid: 4326 } }) : [],
     queryAll(src, { where: "1=1", outFields: wanted, returnGeometry: true, outSpatialReference: { wkid: 4326 } }),
-    hoodLayer ? queryAll(hoodLayer, { where: "1=1", outFields: [A.neighborhoods.nameField], returnGeometry: true, outSpatialReference: { wkid: 4326 }, maxAllowableOffset: 0.00002 }).catch(() => []) : [],
+    hSrc ? queryAll(hSrc.layer, { where: "1=1", outFields: [hSrc.nameField], returnGeometry: true, outSpatialReference: { wkid: 4326 }, maxAllowableOffset: 0.00002 }).catch(() => []) : [],
   ]);
   // Barrios con su caja envolvente (descarte rápido antes del punto en polígono)
-  const hoods = hFeats.map((f) => ({ name: f.attributes[A.neighborhoods.nameField], geometry: f.geometry, e: f.geometry.extent }));
+  const hoods = hFeats.map((f) => ({ name: f.attributes[hSrc.nameField], geometry: f.geometry, e: f.geometry.extent }));
   const inBox = (e, g) => g.x >= e.xmin && g.x <= e.xmax && g.y >= e.ymin && g.y <= e.ymax;
 
   const districts = dFeats
-    .map((f) => ({ name: f.attributes[A.districts.nameField], geometry: f.geometry }))
+    .map((f) => ({ name: f.attributes[dSrc.nameField], geometry: f.geometry }))
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
   const now = Date.now();

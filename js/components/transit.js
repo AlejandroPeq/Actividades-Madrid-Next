@@ -12,6 +12,10 @@
    · Cerca de la actividad: estaciones, paradas de EMT e interurbanos con
      sus líneas, BiciMAD, aparcabicis, aparcamientos disuasorios, zona
      tarifaria y distancia a pie al Metro (isócronas del Consorcio).
+   · Autobuses: EMT completa y, fuera de la capital, interurbanos y urbanos
+     de la zona (M8 y M9 del Consorcio).
+   · Coche (y tramos a pie fuera de la capital): red viaria de la Comunidad,
+     servicio de ArcGIS Online con las vías de OpenStreetMap.
    · Caminos a pie y en bici por las calles: callejero TramosCalleMadrid
      (capa de la escena), con A* sobre los tramos de la zona.
    · En la escena: estética de plano de transporte (color oficial de cada
@@ -52,13 +56,13 @@ const walkMin = (m) => (m * DETOUR) / WALK;
 
 /** Modos ferroviarios (grafo) y su aspecto. */
 const RAIL = [
-  { id: "metro", modo: 4, svc: "M4_Red", name: "Metro", ic: "subway", wait: 3.5, brand: "#E4002B" },
-  { id: "ligero", modo: 10, svc: "Red_MetroLigero", name: "Metro Ligero", ic: "tram", wait: 5, brand: "#3A7DC1" },
-  { id: "cercanias", modo: 5, svc: "M5_Red", name: "Cercanías", ic: "train", wait: 7, brand: "#D6001C" },
+  { id: "metro", modo: 4, name: "Metro", ic: "subway", wait: 3.5, brand: "#E4002B" },
+  { id: "ligero", modo: 10, name: "Metro Ligero", ic: "tram", wait: 5, brand: "#3A7DC1" },
+  { id: "cercanias", modo: 5, name: "Cercanías", ic: "train", wait: 7, brand: "#D6001C" },
 ];
 const BUS = [
-  { id: "emt", svc: "M6_Red", name: "Autobús EMT", short: "EMT", ic: "bus", color: "#1D4E9F" },
-  { id: "inter", svc: "M8_Red", name: "Interurbanos", short: "Interurbano", ic: "bus", color: "#7AB51D" },
+  { id: "emt", name: "Autobús EMT", short: "EMT", ic: "bus", color: "#1D4E9F" },
+  { id: "inter", name: "Interurbanos", short: "Interurbano", ic: "bus", color: "#7AB51D" },
 ];
 const METRO_COLORS = { 1: "#38A3DC", 2: "#E4002B", 3: "#FFD100", 4: "#943F07", 5: "#96BF0D", 6: "#9A9999", 7: "#F28C00", 8: "#F373B7", 9: "#9B1B88", 10: "#1E3E92", 11: "#16702E", 12: "#A49A2E", R: "#FFFFFF" };
 const CERC_COLORS = { 1: "#66AEDE", 2: "#009B3A", 3: "#9F2E8A", 4: "#004E9E", 5: "#FDBC00", 7: "#E71D36", 8: "#7F7F7F", 9: "#F18800", 10: "#B6CE21" };
@@ -86,12 +90,47 @@ const nice = (t) => String(t ?? "").toLowerCase().replace(/(^|[\s\-/(.])([\p{L}]
 // Consultas a los servicios del Consorcio
 // -------------------------------------------------------------------------
 let BASE = "";
+/**
+ * Servicios del Consorcio y número de capa de cada dato. Son los valores por
+ * defecto: conf.json › transport.services puede cambiar cualquiera (p. ej. si
+ * el Consorcio renombra un servicio o reordena sus capas).
+ */
+const SVC = {
+  metro: { service: "M4_Red", stations: 0, accesses: 1, segments: 4, stops: 5 },
+  ligero: { service: "Red_MetroLigero", stations: 0, accesses: 1, segments: 4, stops: 5 },
+  cercanias: { service: "M5_Red", stations: 0, accesses: 1, segments: 4, stops: 5 },
+  emt: { service: "M6_Red", stations: 0, segments: 2, stops: 3 },
+  inter: { service: "M8_Red", stations: 0, segments: 2, stops: 3 },
+  urbano: { service: "M9_Red", stations: 0, segments: 2, stops: 3 },
+  bikes: { service: "Bici_Publica_TP", stations: 2, racks: 3 },
+  parkings: { service: "AparcamientosCM", layer: 0 },
+  fareZones: { service: "CoronasTarifarias_Vigentes_CRTM", layer: 0 },
+  metroWalk: { service: "Viaje de Red de Metro - Estaciones (5 10 15 Minutos)", layer: 0 },
+};
+let CONFIGURED = false;
+function configure(ctx) {
+  if (CONFIGURED) return;
+  CONFIGURED = true;
+  const T = ctx.conf.transport ?? {};
+  BASE = T.base ?? "https://services5.arcgis.com/UxADft6QPcvFyDU1/arcgis/rest/services/";
+  for (const [k, v] of Object.entries(T.services ?? {})) if (SVC[k] && v && typeof v === "object") Object.assign(SVC[k], v);
+}
+/** Consulta a una capa del registro: ask("emt", "stops", {…}). */
+const ask = (id, what, params) => query(SVC[id].service, SVC[id][what], params);
+/** Petición JSON con un reintento si el servicio pide ir más despacio (429/503). */
+async function getJson(url, init) {
+  let r = await fetch(url, init);
+  if (r.status === 429 || r.status === 503) { await new Promise((ok) => setTimeout(ok, 900)); r = await fetch(url, init); }
+  return r.json();
+}
 async function query(svc, layer, params = {}) {
   const out = [];
   let offset = 0;
   for (;;) {
     const p = new URLSearchParams({ f: "json", where: "1=1", outSR: "4326", returnGeometry: "true", resultOffset: String(offset), resultRecordCount: "2000", ...params });
-    const j = await fetch(`${BASE}${svc}/FeatureServer/${layer}/query?${p}`).then((r) => r.json());
+    const url = `${BASE}${svc}/FeatureServer/${layer}/query`;
+    // Las listas largas de códigos no caben en la dirección: van por POST
+    const j = await (p.toString().length > 1700 ? getJson(url, { method: "POST", body: p }) : getJson(`${url}?${p}`));
     // Algún servicio no tiene todos los campos: se repite pidiendo todos
     if (j.error && params.outFields && params.outFields !== "*" && /outFields/i.test(JSON.stringify(j.error))) return query(svc, layer, { ...params, outFields: "*" });
     if (j.error) throw new Error(j.error.message ?? "Servicio del Consorcio no disponible");
@@ -116,11 +155,11 @@ function loadNetwork() {
     const nodes = new Map(), adj = new Map(), its = new Map();
     await Promise.all(RAIL.map(async (m) => { try {
       const [st, ac, tr, seq] = await Promise.all([
-        query(m.svc, 0, { outFields: "CODIGOESTACION,DENOMINACION,LINEAS,GRADOACCESIBILIDAD,CORONATARIFARIA" }),
-        query(m.svc, 1, { outFields: "CODIGOESTACION,DENOMINACION,TIPOVIA,PARTICULA,NOMBREVIA,NUMEROPORTAL,HORAAPERTURA,HORACIERRE,ACCESOMINUSVALIDOS" }).catch(() => []),
-        query(m.svc, 4, { outFields: "CODIGOITINERARIO,NUMEROLINEAUSUARIO,SENTIDO,CODIGOESTACION,NUMEROORDEN,LONGITUDTRAMOANTERIOR,VELOCIDADTRAMOANTERIOR", maxAllowableOffset: "0.00002" }),
+        ask(m.id, "stations", { outFields: "CODIGOESTACION,DENOMINACION,LINEAS,GRADOACCESIBILIDAD,CORONATARIFARIA" }),
+        ask(m.id, "accesses", { outFields: "CODIGOESTACION,DENOMINACION,TIPOVIA,PARTICULA,NOMBREVIA,NUMEROPORTAL,HORAAPERTURA,HORACIERRE,ACCESOMINUSVALIDOS" }).catch(() => []),
+        ask(m.id, "segments", { outFields: "CODIGOITINERARIO,NUMEROLINEAUSUARIO,SENTIDO,CODIGOESTACION,NUMEROORDEN,LONGITUDTRAMOANTERIOR,VELOCIDADTRAMOANTERIOR", maxAllowableOffset: "0.00002" }),
         // Paradas por itinerario: incluye la cabecera (los tramos empiezan en la 2.ª parada)
-        query(m.svc, 5, { outFields: "CODIGOITINERARIO,NUMEROLINEAUSUARIO,SENTIDO,CODIGOESTACION,NUMEROORDEN,LONGITUDTRAMOANTERIOR,VELOCIDADTRAMOANTERIOR", returnGeometry: "false" }).catch(() => null),
+        ask(m.id, "stops", { outFields: "CODIGOITINERARIO,NUMEROLINEAUSUARIO,SENTIDO,CODIGOESTACION,NUMEROORDEN,LONGITUDTRAMOANTERIOR,VELOCIDADTRAMOANTERIOR", returnGeometry: "false" }).catch(() => null),
       ]);
       const geomOf = new Map(tr.map((f) => [`${f.attributes.CODIGOITINERARIO}_${f.attributes.NUMEROORDEN}`, f.geometry?.paths ?? []]));
       for (const f of st) {
@@ -178,18 +217,40 @@ function loadNetwork() {
 }
 
 // -------------------------------------------------------------------------
-// Red de autobuses EMT (se carga aparte y sin geometría: es grande; el
-// trazado sólo se pide para los tramos de la ruta elegida)
+// Red de autobuses (se carga aparte y sin geometría: es grande; el trazado
+// sólo se pide para los tramos de la ruta elegida). La EMT entera; de los
+// interurbanos y urbanos de otros municipios, sólo las líneas de la zona.
 // -------------------------------------------------------------------------
-const EMT = { id: "emt", modo: 6, svc: "M6_Red", name: "Autobús EMT", ic: "bus", wait: 7, color: "#2F6FD8" };
-let BUSNET = null;
-function loadBus() {
-  BUSNET ??= (async () => {
-    const m = EMT, nodes = new Map(), adj = new Map(), its = new Map();
-    const [st, seq] = await Promise.all([
-      query(m.svc, 0, { outFields: "CODIGOESTACION,DENOMINACION,LINEAS,GRADOACCESIBILIDAD,CORONATARIFARIA" }),
-      query(m.svc, 3, { outFields: "CODIGOITINERARIO,NUMEROLINEAUSUARIO,CODIGOESTACION,NUMEROORDEN,LONGITUDTRAMOANTERIOR,VELOCIDADTRAMOANTERIOR", returnGeometry: "false" }),
-    ]);
+const EMT = { id: "emt", modo: 6, name: "Autobús EMT", ic: "bus", wait: 7, color: "#2F6FD8", vel: 12 };
+/** Autobuses de fuera de la capital: interurbanos y urbanos de otros municipios. */
+const REGIONAL = [
+  { id: "inter", modo: 8, name: "Autobús interurbano", ic: "bus", wait: 10, color: "#5E9A12", vel: 26 },
+  { id: "urbano", modo: 9, name: "Autobús urbano", ic: "bus", wait: 9, color: "#C2570C", vel: 16 },
+];
+const BUS_MODES = new Set(["emt", "inter", "urbano"]);
+const ST_FIELDS = "CODIGOESTACION,DENOMINACION,LINEAS,GRADOACCESIBILIDAD,CORONATARIFARIA";
+const SEQ_FIELDS = "CODIGOITINERARIO,NUMEROLINEAUSUARIO,CODIGOESTACION,NUMEROORDEN,LONGITUDTRAMOANTERIOR,VELOCIDADTRAMOANTERIOR";
+
+/** Cambios a pie entre paradas cercanas de dos listas (rejilla para no comparar todas con todas). */
+function linkStops(adj, A, B, max, extra) {
+  const grid = new Map(), cell = 0.004, gk = (x, y) => `${x},${y}`;
+  for (const n of B) { const k = gk(Math.floor(n.lon / cell), Math.floor(n.lat / cell)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(n); }
+  for (const n of A) {
+    const cx = Math.floor(n.lon / cell), cy = Math.floor(n.lat / cell);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const o of grid.get(gk(cx + dx, cy + dy)) ?? []) {
+      if (o === n) continue;
+      const d = dist(n, o);
+      if (d > max) continue;
+      if (!adj.has(n.key)) adj.set(n.key, []);
+      adj.get(n.key).push({ type: "walk", to: o.key, min: walkMin(d) + extra, m: d });
+      if (A !== B) { if (!adj.has(o.key)) adj.set(o.key, []); adj.get(o.key).push({ type: "walk", to: n.key, min: walkMin(d) + extra, m: d }); }
+    }
+  }
+}
+/** Grafo de autobús a partir de las paradas y del orden de paradas de cada itinerario. */
+function busGraph(parts) {
+  const nodes = new Map(), adj = new Map(), its = new Map();
+  for (const { m, st, seq } of parts) {
     for (const f of st) {
       const a = f.attributes, key = `${m.modo}_${a.CODIGOESTACION}`;
       if (!f.geometry) continue;
@@ -204,7 +265,7 @@ function loadBus() {
     for (const [code, list] of byIt) {
       list.sort((x, y) => x.NUMEROORDEN - y.NUMEROORDEN);
       const label = String(list[0].NUMEROLINEAUSUARIO ?? "").trim().replace(/^0+(?=\w)/, "");
-      if (/^N\d/i.test(label)) continue; // búhos (nocturnos): no sirven para un plan de día
+      if (/^N\s?\d/i.test(label)) continue; // búhos (nocturnos): no sirven para un plan de día
       const last = nodes.get(`${m.modo}_${list.at(-1).CODIGOESTACION}`);
       const it = { id: `${m.modo}_${code}`, code, mode: m.id, m, look: { label, color: m.color, dark: false }, headsign: last?.name ?? "" };
       its.set(it.id, it);
@@ -212,28 +273,83 @@ function loadBus() {
         const from = `${m.modo}_${list[i - 1].CODIGOESTACION}`, to = `${m.modo}_${list[i].CODIGOESTACION}`;
         if (!nodes.has(from) || !nodes.has(to) || from === to) continue;
         const len = list[i].LONGITUDTRAMOANTERIOR || dist(nodes.get(from), nodes.get(to)) * 1.3;
-        const vel = list[i].VELOCIDADTRAMOANTERIOR > 3 ? list[i].VELOCIDADTRAMOANTERIOR : 12;
+        const vel = list[i].VELOCIDADTRAMOANTERIOR > 3 ? list[i].VELOCIDADTRAMOANTERIOR : m.vel;
         if (!adj.has(from)) adj.set(from, []);
         adj.get(from).push({ type: "ride", to, it: it.id, min: len / ((vel * 1000) / 60) + 0.3, paths: [], ord: list[i].NUMEROORDEN });
       }
     }
-    // Cambios a pie entre paradas cercanas (rejilla para no comparar todas con todas)
-    const list = [...nodes.values()], grid = new Map(), cell = 0.003;
-    const gk = (x, y) => `${x},${y}`;
-    for (const n of list) { const k = gk(Math.floor(n.lon / cell), Math.floor(n.lat / cell)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(n); }
-    for (const n of list) {
-      const cx = Math.floor(n.lon / cell), cy = Math.floor(n.lat / cell);
-      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const o of grid.get(gk(cx + dx, cy + dy)) ?? []) {
-        if (o === n) continue;
-        const d = dist(n, o);
-        if (d > 250) continue;
-        if (!adj.has(n.key)) adj.set(n.key, []);
-        adj.get(n.key).push({ type: "walk", to: o.key, min: walkMin(d) + 1, m: d });
-      }
-    }
-    return { nodes, adj, its, list };
+  }
+  const list = [...nodes.values()];
+  linkStops(adj, list, list, 250, 1);
+  return { nodes, adj, its, list };
+}
+let BUSNET = null;
+function loadBus() {
+  BUSNET ??= (async () => {
+    const [st, seq] = await Promise.all([
+      ask("emt", "stations", { outFields: ST_FIELDS }),
+      ask("emt", "stops", { outFields: SEQ_FIELDS, returnGeometry: "false" }),
+    ]);
+    return busGraph([{ m: EMT, st, seq }]);
   })().catch((e) => { BUSNET = null; throw e; });
   return BUSNET;
+}
+
+/**
+ * Zona aproximada alrededor de un punto: un recuadro ajustado a una rejilla de
+ * ~1 km. A los servicios sólo se les pide «lo que hay en esta zona»; el punto
+ * exacto (p. ej. la ubicación del usuario) no sale del dispositivo.
+ */
+function zoneOf(p, meters) {
+  const dLon = meters / mLon(p.lat), dLat = meters / M_LAT, g = 0.01;
+  const lo = (v) => Math.floor(v / g) * g, hi = (v) => Math.ceil(v / g) * g;
+  return { xmin: +lo(p.lon - dLon).toFixed(2), ymin: +lo(p.lat - dLat).toFixed(2), xmax: +hi(p.lon + dLon).toFixed(2), ymax: +hi(p.lat + dLat).toFixed(2) };
+}
+const inZone = (z) => ({ geometry: `${z.xmin},${z.ymin},${z.xmax},${z.ymax}`, geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects" });
+const chunks = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
+
+/**
+ * Autobuses interurbanos y urbanos de otros municipios (Consorcio) que pasan
+ * cerca de los puntos dados. Sólo se cargan las líneas de esas paradas, con
+ * todo su recorrido: así se puede salir de (o llegar a) fuera de la capital y
+ * enlazar con Metro, Cercanías o EMT.
+ */
+const REG_CACHE = new Map();
+function loadRegional(pts) {
+  const zones = pts.map((p) => zoneOf(p, 1000));
+  const key = zones.map((z) => Object.values(z).join(",")).join("|");
+  if (!REG_CACHE.has(key)) REG_CACHE.set(key, (async () => {
+    const parts = await Promise.all(REGIONAL.map(async (m) => {
+      try {
+        const nearSt = (await Promise.all(zones.map((z) => ask(m.id, "stations", { outFields: "CODIGOESTACION", returnGeometry: "false", ...inZone(z) })))).flat();
+        const codes = [...new Set(nearSt.map((f) => String(f.attributes.CODIGOESTACION)))];
+        if (!codes.length) return null;
+        const inList = (xs, q = "'") => xs.map((x) => `${q}${String(x).replace(/'/g, "")}${q}`).join(",");
+        const itRows = (await Promise.all(chunks(codes, 300).map((c) => ask(m.id, "stops", { where: `CODIGOESTACION IN (${inList(c)})`, outFields: "CODIGOITINERARIO", returnGeometry: "false", returnDistinctValues: "true" })))).flat();
+        const itCodes = [...new Set(itRows.map((f) => f.attributes.CODIGOITINERARIO))].filter((x) => Number.isFinite(+x)).slice(0, 260);
+        if (!itCodes.length) return null;
+        const seq = (await Promise.all(chunks(itCodes, 120).map((c) => ask(m.id, "stops", { where: `CODIGOITINERARIO IN (${c.join(",")})`, outFields: SEQ_FIELDS, returnGeometry: "false" })))).flat();
+        const stCodes = [...new Set(seq.map((f) => String(f.attributes.CODIGOESTACION)))];
+        const st = (await Promise.all(chunks(stCodes, 300).map((c) => ask(m.id, "stations", { where: `CODIGOESTACION IN (${inList(c)})`, outFields: ST_FIELDS })))).flat();
+        return { m, st, seq };
+      } catch (e) { console.warn(`[cómo llegar] ${m.name} no disponible`, e); return null; }
+    }));
+    return busGraph(parts.filter(Boolean));
+  })().catch((e) => { REG_CACHE.delete(key); throw e; }));
+  return REG_CACHE.get(key);
+}
+/** Red de autobuses completa: EMT + líneas regionales, con cambios a pie entre paradas cercanas. */
+let BUSALL = null;
+function joinBus(emt, reg) {
+  if (!reg?.list.length) return emt;
+  if (BUSALL?.emt === emt && BUSALL?.reg === reg) return BUSALL.net;
+  const adj = new Map();
+  for (const [k, v] of emt.adj) adj.set(k, [...v]);
+  for (const [k, v] of reg.adj) adj.set(k, [...v]);
+  linkStops(adj, reg.list, emt.list, 300, 1);
+  const net = { nodes: new Map([...emt.nodes, ...reg.nodes]), adj, its: new Map([...emt.its, ...reg.its]), list: [...emt.list, ...reg.list] };
+  BUSALL = { emt, reg, net };
+  return net;
 }
 /** Red combinada ferrocarril + autobús, con cambios a pie entre estaciones y paradas cercanas. */
 let MIXNET = null;
@@ -242,13 +358,13 @@ function mixNetwork(rail, bus) {
   const adj = new Map();
   for (const [k, v] of rail.adj) adj.set(k, [...v]);
   for (const [k, v] of bus.adj) adj.set(k, [...v]);
-  const grid = new Map(), cell = 0.003, gk = (x, y) => `${x},${y}`;
+  const grid = new Map(), cell = 0.005, gk = (x, y) => `${x},${y}`;
   for (const n of bus.list) { const k = gk(Math.floor(n.lon / cell), Math.floor(n.lat / cell)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(n); }
   for (const r of rail.list) {
     const cx = Math.floor(r.lon / cell), cy = Math.floor(r.lat / cell);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const b of grid.get(gk(cx + dx, cy + dy)) ?? []) {
       const acc = nearestAccess(r, b), d = acc ? dist(acc, b) : dist(r, b);
-      if (d > 250) continue;
+      if (d > (b.mode === "emt" ? 250 : 400)) continue;
       const min = walkMin(d) + 3; // salir o entrar en la estación
       for (const [x, y] of [[r, b], [b, r]]) { if (!adj.has(x.key)) adj.set(x.key, []); adj.get(x.key).push({ type: "walk", to: y.key, min, m: d }); }
     }
@@ -262,17 +378,17 @@ function mixNetwork(rail, bus) {
 async function busGeometry(l) {
   if (!l.ords?.length) return;
   const lo = Math.min(...l.ords), hi = Math.max(...l.ords);
-  const fs = await query(EMT.svc, 2, { where: `CODIGOITINERARIO=${l.it.code} AND NUMEROORDEN>=${lo} AND NUMEROORDEN<=${hi}`, outFields: "NUMEROORDEN", maxAllowableOffset: "0.00002" });
+  const fs = await ask(l.it.mode, "segments", { where: `CODIGOITINERARIO=${l.it.code} AND NUMEROORDEN>=${lo} AND NUMEROORDEN<=${hi}`, outFields: "NUMEROORDEN", maxAllowableOffset: "0.00002" });
   fs.sort((a, b) => a.attributes.NUMEROORDEN - b.attributes.NUMEROORDEN);
   l.paths = fs.flatMap((f) => f.geometry?.paths ?? []);
 }
 
 let BIKES = null;
-const loadBikes = () => (BIKES ??= query("Bici_Publica_TP", 2, { outFields: "DS_STATI_1,NM_TOTAL_B" })
+const loadBikes = () => (BIKES ??= ask("bikes", "stations", { outFields: "DS_STATI_1,NM_TOTAL_B" })
   .then((fs) => fs.filter((f) => f.geometry).map((f) => ({ name: nice(f.attributes.DS_STATI_1), docks: f.attributes.NM_TOTAL_B, ...ptOf(f) })))
   .catch(() => { BIKES = null; return []; }));
 let PARKS = null;
-const loadParks = () => (PARKS ??= query("AparcamientosCM", 0, { outFields: "EMPLAZAMIENTO,PLAZAS,PAGO,MUNICIPIO" })
+const loadParks = () => (PARKS ??= ask("parkings", "layer", { outFields: "EMPLAZAMIENTO,PLAZAS,PAGO,MUNICIPIO" })
   .then((fs) => fs.filter((f) => f.geometry).map((f) => ({ name: f.attributes.EMPLAZAMIENTO, spots: f.attributes.PLAZAS, pay: f.attributes.PAGO, town: f.attributes.MUNICIPIO, ...ptOf(f) })))
   .catch(() => { PARKS = null; return []; }));
 
@@ -298,8 +414,10 @@ function plan(net, from, to, { allow = null, need = null, reach = 1600, goalReac
   const ok = (n) => !allow || allow.has(n.mode);
   const ends = (p, max) => {
     const per = new Map();
-    return net.list.filter(ok).map((n) => ({ n, d: dist(n, p) })).filter((x) => x.d <= (x.n.mode === "emt" ? Math.min(max, 700) : max))
-      .sort((a, b) => a.d - b.d).filter((x) => { const c = per.get(x.n.mode) ?? 0; per.set(x.n.mode, c + 1); return c < (x.n.mode === "emt" ? 20 : K); });
+    // Las paradas de autobús se buscan más cerca que las estaciones (fuera de la capital, algo más lejos)
+    const cap = (n) => (n.mode === "emt" ? Math.min(max, 700) : BUS_MODES.has(n.mode) ? Math.min(max, 1000) : max);
+    return net.list.filter(ok).map((n) => ({ n, d: dist(n, p) })).filter((x) => x.d <= cap(x.n))
+      .sort((a, b) => a.d - b.d).filter((x) => { const c = per.get(x.n.mode) ?? 0; per.set(x.n.mode, c + 1); return c < (BUS_MODES.has(x.n.mode) ? 20 : K); });
   };
   const starts = ends(from, reach), goals = new Map(ends(to, goalReach).map((x) => [x.n.key, x]));
   if (!starts.length || !goals.size) return null;
@@ -505,13 +623,233 @@ async function streetSearch(S, a, b, d, grow, car = false) {
   return { coords, m, streets: streets.filter((s) => s.name), partial };
 }
 /** «por Calle Mayor y Calle de Toledo» (las calles con más recorrido, en orden). */
-function viaTxt(streets) {
+function viaTxt(streets, longest = false) {
   if (!streets?.length) return "";
   const main = streets.filter((s) => s.m >= 60);
-  const names = [];
+  let names = [];
   for (const s of (main.length ? main : streets)) if (!names.includes(s.name)) names.push(s.name);
+  if (longest && names.length > 3) {
+    // Trayectos largos (coche): las tres vías con más recorrido, en el orden en que se toman
+    const len = new Map();
+    for (const s of streets) len.set(s.name, (len.get(s.name) ?? 0) + s.m);
+    const keep = new Set([...names].sort((x, y) => len.get(y) - len.get(x)).slice(0, 3));
+    names = names.filter((n) => keep.has(n));
+  }
   const top = names.slice(0, 3);
   return top.length ? ` por ${top.length > 1 ? `${top.slice(0, -1).join(", ")} y ${top.at(-1)}` : top[0]}` : "";
+}
+
+// -------------------------------------------------------------------------
+// Red viaria de la Comunidad (servicio de ArcGIS Online con las vías de
+// OpenStreetMap): para el coche y para los tramos a pie fuera de la capital,
+// donde no llega el callejero municipal.
+//   · En coche respeta los sentidos de circulación y prefiere las vías
+//     rápidas (el coste es el tiempo según el tipo de vía).
+//   · Sólo se piden las vías de una zona redondeada (rejilla de ~1 km), nunca
+//     un punto exacto.
+// -------------------------------------------------------------------------
+const ROAD_KMH = { motorway: 95, motorway_link: 45, trunk: 75, trunk_link: 40, primary: 42, primary_link: 30, secondary: 36, secondary_link: 28, tertiary: 30, tertiary_link: 25, unclassified: 24, residential: 20, living_street: 9, service: 10 };
+const ROAD_MAJOR = ["motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link"];
+const ROAD_CAR = Object.keys(ROAD_KMH);
+const ROAD_FOOT = ["primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential", "living_street", "service", "pedestrian", "footway", "path", "steps", "cycleway", "track"];
+const FAST = new Set(["motorway", "motorway_link", "trunk", "trunk_link"]);
+/**
+ * Red viaria: la capa de la propia escena (localizada por su título, como el
+ * callejero municipal) y, si no está en la escena, la dirección de conf.json.
+ */
+let ROADS;
+function roadsCfg(ctx) {
+  if (ROADS !== undefined) return ROADS;
+  const c = ctx.conf.transport?.roads ?? {};
+  if (c.enabled === false) return (ROADS = null);
+  const L = ctx.map?.allLayers?.find((l) => l.type === "feature" && l.title === (c.layerTitle ?? "OpenStreetMap Highways for Europe"));
+  const fromScene = L?.url ? `${String(L.url).replace(/\/+$/, "")}${L.layerId != null && !/\/\d+$/.test(L.url) ? `/${L.layerId}` : ""}` : null;
+  const url = fromScene ?? c.url ?? null;
+  return (ROADS = url ? { ...c, url } : null);
+}
+
+async function roadFeatures(cfg, classes, z, cap = 8000) {
+  const out = [];
+  for (let offset = 0; out.length < cap; ) {
+    const p = new URLSearchParams({
+      f: "json", where: `highway IN (${classes.map((c) => `'${c}'`).join(",")})`, outFields: "highway,name,ref,oneway,junction",
+      geometry: `${z.xmin},${z.ymin},${z.xmax},${z.ymax}`, geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects",
+      outSR: "4326", geometryPrecision: "6", returnGeometry: "true", resultOffset: String(offset), resultRecordCount: "2000",
+    });
+    // Tope de tiempo por petición: si el servicio va lento se renuncia (y se usa el callejero o la recta)
+    const j = await getJson(`${cfg.url}/query?${p}`, { signal: AbortSignal.timeout(cfg.timeoutMs ?? 12000) });
+    if (j.error) throw new Error(j.error.message ?? "Red viaria no disponible");
+    out.push(...(j.features ?? []));
+    if (!j.exceededTransferLimit || !j.features?.length) break;
+    offset += j.features.length;
+  }
+  return out;
+}
+/**
+ * Vías de un corredor entre dos puntos, pedidas por teselas de una rejilla fija
+ * y todas a la vez: el servicio responde rápido a zonas pequeñas y muy lento a
+ * una grande paginada (y las teselas, al ser siempre las mismas, se reutilizan
+ * desde la caché del navegador).
+ */
+async function roadCorridor(cfg, classes, a, b, pad) {
+  const cell = 0.05, lat0 = (a.lat + b.lat) / 2, kx = mLon(lat0);
+  const box = boxOf(a, b, pad);
+  const ax = a.lon * kx, ay = a.lat * M_LAT, bx = b.lon * kx, by = b.lat * M_LAT, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+  const half = Math.hypot(cell * kx, cell * M_LAT) / 2;
+  const jobs = [];
+  for (let x = Math.floor(box.xmin / cell); x * cell < box.xmax; x++) for (let y = Math.floor(box.ymin / cell); y * cell < box.ymax; y++) {
+    // Sólo las teselas que tocan el corredor (no todo el rectángulo que lo envuelve)
+    const cx = (x + 0.5) * cell * kx, cy = (y + 0.5) * cell * M_LAT;
+    const t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / L2));
+    if (Math.hypot(cx - (ax + t * dx), cy - (ay + t * dy)) > pad + half) continue;
+    jobs.push(roadFeatures(cfg, classes, { xmin: +(x * cell).toFixed(2), ymin: +(y * cell).toFixed(2), xmax: +((x + 1) * cell).toFixed(2), ymax: +((y + 1) * cell).toFixed(2) }));
+  }
+  return (await Promise.all(jobs)).flat();
+}
+/** Vías de una zona amplia alrededor de un punto, también por teselas. */
+async function roadAround(cfg, classes, p, meters) {
+  const cell = 0.05, dLon = meters / mLon(p.lat), dLat = meters / M_LAT, jobs = [];
+  for (let x = Math.floor((p.lon - dLon) / cell); x * cell < p.lon + dLon; x++) for (let y = Math.floor((p.lat - dLat) / cell); y * cell < p.lat + dLat; y++)
+    jobs.push(roadFeatures(cfg, classes, { xmin: +(x * cell).toFixed(2), ymin: +(y * cell).toFixed(2), xmax: +((x + 1) * cell).toFixed(2), ymax: +((y + 1) * cell).toFixed(2) }));
+  return (await Promise.all(jobs)).flat();
+}
+const boxOf = (a, b, pad) => {
+  const lat0 = (a.lat + b.lat) / 2, dLon = pad / mLon(lat0), dLat = pad / M_LAT, g = 0.01;
+  const lo = (v) => +(Math.floor(v / g) * g).toFixed(2), hi = (v) => +(Math.ceil(v / g) * g).toFixed(2);
+  return { xmin: lo(Math.min(a.lon, b.lon) - dLon), ymin: lo(Math.min(a.lat, b.lat) - dLat), xmax: hi(Math.max(a.lon, b.lon) + dLon), ymax: hi(Math.max(a.lat, b.lat) + dLat) };
+};
+
+/** Identidad de una vía (la misma puede llegar en dos teselas): extremos y número de vértices. */
+const featKey = (f) => { const p = f.geometry?.paths?.[0] ?? []; return `${p[0]}|${p.at(-1)}|${p.length}|${f.geometry?.paths?.length ?? 0}`; };
+
+/** Camino por la red viaria regional: { coords, m, min, streets, osm } o null. */
+async function roadPath(ctx, a, b, { car = false, max = car ? 70000 : 2600 } = {}) {
+  const cfg = roadsCfg(ctx);
+  const d = dist(a, b);
+  if (!cfg || d < 35 || d > max) return null;
+  let feats;
+  if (!car) feats = await roadFeatures(cfg, ROAD_FOOT, boxOf(a, b, Math.max(250, d * 0.35)));
+  else if (d <= 3500) feats = await roadFeatures(cfg, ROAD_CAR, boxOf(a, b, Math.max(500, d * 0.35)));
+  else {
+    // Trayecto largo: vías principales en todo el corredor, las secundarias de barrio o de pueblo
+    // (terciarias) sólo en el entorno de cada extremo y todas las calles sólo junto a cada uno
+    const near = d <= 8000;
+    const parts = await Promise.all([
+      roadCorridor(cfg, near ? [...ROAD_MAJOR, "tertiary", "tertiary_link"] : ROAD_MAJOR, a, b, Math.max(1500, d * 0.22)),
+      roadFeatures(cfg, ROAD_CAR, zoneOf(a, 900)), roadFeatures(cfg, ROAD_CAR, zoneOf(b, 900)),
+      ...(near ? [] : [a, b].map((q) => roadAround(cfg, ["tertiary", "tertiary_link", "unclassified"], q, 3500))),
+    ]);
+    const seen = new Set();
+    feats = parts.flat().filter((f) => { const id = featKey(f); if (seen.has(id)) return false; seen.add(id); return true; });
+  }
+  const key = (p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
+  const pt = (p) => ({ lon: p[0], lat: p[1] });
+  // Un extremo lejos de cualquier vía (un punto marcado en el campo, un parque…): se amplía
+  // la zona de ese extremo hasta dar con la vía más cercana; el enlace hasta ella va directo
+  const SNAP = car ? 3500 : 500;
+  if (car) {
+    const off = (q) => !feats.some((f) => !FAST.has(f.attributes.highway) && (f.geometry?.paths ?? []).some((path) => path.some((v) => Math.abs(v[1] - q.lat) < 0.006 && dist(pt(v), q) < 600)));
+    const far = [a, b].filter(off);
+    if (far.length) {
+      const extra = (await Promise.all(far.map((q) => roadAround(cfg, ROAD_CAR, q, SNAP)))).flat();
+      const seen = new Set(feats.map(featKey));
+      for (const f of extra) { const id = featKey(f); if (!seen.has(id)) { seen.add(id); feats.push(f); } }
+    }
+  }
+  if (!feats.length) return null;
+  const wLon = (SNAP * 1.1) / mLon(a.lat), wLat = (SNAP * 1.1) / M_LAT;
+  // 1) Cruces: vértices compartidos por más de una vía; y el vértice más cercano a cada extremo
+  const uses = new Map();
+  const ways = [];
+  let sa = null, sb = null;
+  for (const f of feats) {
+    const at = f.attributes, hw = at.highway;
+    for (const path of f.geometry?.paths ?? []) {
+      if (path.length < 2) continue;
+      ways.push({ path, at });
+      const snapOk = !car || !FAST.has(hw); // no se «sale» ni se «llega» desde una autovía
+      for (let i = 0; i < path.length; i++) {
+        const k = key(path[i]);
+        uses.set(k, (uses.get(k) ?? 0) + (i === 0 || i === path.length - 1 ? 2 : 1));
+        if (!snapOk) continue;
+        const q = pt(path[i]);
+        // primer filtro barato en grados antes de medir
+        if (Math.abs(q.lon - a.lon) < wLon && Math.abs(q.lat - a.lat) < wLat) { const dd = dist(q, a); if (!sa || dd < sa.d) sa = { d: dd, k, p: path[i] }; }
+        if (Math.abs(q.lon - b.lon) < wLon && Math.abs(q.lat - b.lat) < wLat) { const dd = dist(q, b); if (!sb || dd < sb.d) sb = { d: dd, k, p: path[i] }; }
+      }
+    }
+  }
+  if (!sa || !sb || sa.d > SNAP || sb.d > SNAP) return null;
+  uses.set(sa.k, 9); uses.set(sb.k, 9);
+  // 2) Grafo: un arco por cada trozo de vía entre dos cruces
+  const adj = new Map(), coordOf = new Map();
+  const add = (k1, k2, w, m, coords, name) => { if (!adj.has(k1)) adj.set(k1, []); adj.get(k1).push({ to: k2, w, m, coords, name }); };
+  for (const { path, at } of ways) {
+    const hw = at.highway, ow = String(at.oneway ?? "").toLowerCase();
+    const fwd = !car || ow !== "-1", back = !car || (ow === "-1" || !(ow === "yes" || ow === "true" || ow === "1" || at.junction === "roundabout" || hw === "motorway"));
+    const speed = car ? ((ROAD_KMH[hw] ?? 20) * 1000) / 60 : WALK / (hw === "steps" ? 1.6 : 1);
+    const name = nice(at.name ?? "") || (at.ref ? String(at.ref).split(";")[0] : "");
+    let start = 0, m = 0;
+    for (let i = 1; i < path.length; i++) {
+      m += dist(pt(path[i - 1]), pt(path[i]));
+      if (i < path.length - 1 && (uses.get(key(path[i])) ?? 0) < 2) continue;
+      const k0 = key(path[start]), k1 = key(path[i]), co = path.slice(start, i + 1), w = m / speed;
+      coordOf.set(k0, path[start]); coordOf.set(k1, path[i]);
+      if (k0 !== k1) { if (fwd) add(k0, k1, w, m, co, name); if (back) add(k1, k0, w, m, [...co].reverse(), name); }
+      start = i; m = 0;
+    }
+  }
+  // 3) A* por tiempo
+  const vmax = car ? (95 * 1000) / 60 : WALK, goal = pt(sb.p);
+  const search = (startK, startP) => {
+    const g = new Map([[startK, 0]]), prev = new Map(), heap = new Heap();
+    heap.push({ c: dist(pt(startP), goal) / vmax, k: startK });
+    while (heap.size) {
+      const { c, k } = heap.pop();
+      if (k === sb.k) break;
+      const gk = g.get(k);
+      if (c - dist(pt(coordOf.get(k) ?? startP), goal) / vmax > gk + 1e-9) continue;
+      for (const e of adj.get(k) ?? []) {
+        const c2 = gk + e.w;
+        if (c2 < (g.get(e.to) ?? Infinity)) { g.set(e.to, c2); prev.set(e.to, { from: k, e }); heap.push({ c: c2 + dist(pt(coordOf.get(e.to)), goal) / vmax, k: e.to }); }
+      }
+    }
+    return { g, prev };
+  };
+  let res = search(sa.k, sa.p);
+  // La vía más cercana a la salida puede ser un tramo suelto (un camino o un acceso sin
+  // conexión): se prueba desde el siguiente cruce más cercano que no pertenezca a ese trozo
+  const dead = new Set();
+  for (let tries = 0; tries < 4 && sa.k !== sb.k && !res.prev.has(sb.k) && res.g.size < 400; tries++) {
+    for (const k of res.g.keys()) dead.add(k);
+    let alt = null;
+    for (const [k, v] of coordOf) { if (dead.has(k) || !adj.has(k)) continue; const dd = dist(pt(v), a); if (dd <= SNAP && (!alt || dd < alt.d)) alt = { d: dd, k, p: v }; }
+    if (!alt) break;
+    sa = alt;
+    res = search(sa.k, sa.p);
+  }
+  const { prev } = res;
+  let endK = sb.k, endD = sb.d;
+  if (sa.k !== sb.k && !prev.has(sb.k)) {
+    // No se llega justo al destino (acceso sin conexión, sentido único…): hasta el cruce alcanzado más cercano
+    let near = null;
+    for (const k of prev.keys()) { const dd = dist(pt(coordOf.get(k)), b); if (!near || dd < near.d) near = { d: dd, k }; }
+    if (!near || near.d > (car ? 2500 : 400)) return null;
+    endK = near.k; endD = near.d;
+  }
+  const chain = [];
+  for (let k = endK; k !== sa.k; k = prev.get(k).from) chain.unshift(prev.get(k).e);
+  const coords = [[a.lon, a.lat]], streets = [];
+  let m = sa.d + endD, min = car ? (sa.d + endD) / ((15 * 1000) / 60) : (sa.d + endD) / WALK;
+  for (const e of chain) {
+    coords.push(...e.coords); m += e.m; min += e.w;
+    const last = streets.at(-1);
+    if (last && last.name === e.name) last.m += e.m; else streets.push({ name: e.name, m: e.m });
+  }
+  coords.push([b.lon, b.lat]);
+  if (m > d * 4 + 800) return null;
+  // En coche: semáforos, cruces e incorporaciones (tiempo orientativo, sin tráfico)
+  return { coords, m, min: car ? min * 1.25 + 1 : min, streets: streets.filter((x) => x.name), partial: false, osm: true };
 }
 
 // -------------------------------------------------------------------------
@@ -780,7 +1118,7 @@ let pendingOid = null;
 let backPanel = null; // panel desde el que se abrió (para volver a la ficha en móvil)
 /** Estaciones de metro, metro ligero y Cercanías más próximas a un punto {lon, lat}. */
 export async function nearestRail(ctx, p, { max = 700, k = 2 } = {}) {
-  if (!BASE) BASE = ctx.conf.transport?.base ?? "https://services5.arcgis.com/UxADft6QPcvFyDU1/arcgis/rest/services/";
+  configure(ctx);
   const net = await loadNetwork();
   const seen = new Set();
   return net.list.map((n) => ({ n, d: dist(n, p) })).filter((x) => x.d <= max).sort((a, b) => a.d - b.d)
@@ -848,7 +1186,7 @@ function loadingView(modes, title, sub) {
 export async function mount(root, ctx) {
   await ctx.ready;
   const T = ctx.conf.transport ?? {};
-  BASE = T.base ?? "https://services5.arcgis.com/UxADft6QPcvFyDU1/arcgis/rest/services/";
+  configure(ctx);
   const data = await getAnalysisData(ctx);
   const wrap = el("div", "tr");
   root.append(wrap);
@@ -941,10 +1279,10 @@ export async function mount(root, ctx) {
         });
     }
     const [buses, racks, zone, iso, bikes] = await Promise.all([
-      Promise.all(BUS.map((b) => query(b.svc, 0, { ...near(d.lon, d.lat, T.nearBus ?? 350), outFields: "DENOMINACION,LINEAS" }).then((fs) => ({ b, fs })).catch(() => ({ b, fs: [] })))),
-      query("Bici_Publica_TP", 3, { ...near(d.lon, d.lat, 250), outFields: "CAPACIDAD" }).catch(() => []),
-      query("CoronasTarifarias_Vigentes_CRTM", 0, { ...near(d.lon, d.lat, 0), outFields: "CCORONATAR", returnGeometry: "false" }).catch(() => []),
-      query("Viaje de Red de Metro - Estaciones (5 10 15 Minutos)", 0, { ...near(d.lon, d.lat, 0), outFields: "ToBreak", returnGeometry: "false" }).catch(() => []),
+      Promise.all(BUS.map((b) => ask(b.id, "stations", { ...near(d.lon, d.lat, T.nearBus ?? 350), outFields: "DENOMINACION,LINEAS" }).then((fs) => ({ b, fs })).catch(() => ({ b, fs: [] })))),
+      ask("bikes", "racks", { ...near(d.lon, d.lat, 250), outFields: "CAPACIDAD" }).catch(() => []),
+      ask("fareZones", "layer", { ...near(d.lon, d.lat, 0), outFields: "CCORONATAR", returnGeometry: "false" }).catch(() => []),
+      ask("metroWalk", "layer", { ...near(d.lon, d.lat, 0), outFields: "ToBreak", returnGeometry: "false" }).catch(() => []),
       loadBikes(),
     ]);
     if (token !== S.aTok) return;
@@ -1041,9 +1379,9 @@ export async function mount(root, ctx) {
   const MODE_Q = [
     ["metro", "Metro", "subway", "Con Metro Ligero"],
     ["cercanias", "Cercanías", "train", "Trenes Renfe"],
-    ["bus", "Autobús EMT", "bus", "Red urbana"],
+    ["bus", "Autobús", "bus", "EMT e interurbanos"],
     ["bike", "BiciMAD", "bicycle", "De base a base"],
-    ["car", "Coche", "car", "Por el callejero"],
+    ["car", "Coche", "car", "Por calles y carreteras"],
   ];
   const NAMES = Object.fromEntries(MODE_Q.map(([id, label]) => [id, label]));
   /** Navegación entre las dos preguntas, con la misma interfaz que el resto del visor. */
@@ -1087,19 +1425,29 @@ export async function mount(root, ctx) {
     const box = el("div", "disc__q trv-q");
     const opts = el("div", "disc__opts is-multi");
     const sel = S.draftModes ?? (S.draftModes = new Set(S.modes));
-    for (const [id, label, ic, sub] of MODE_Q) {
-      opts.append(qOpt(ic, label, sub, sel.has(id), () => { if (sel.has(id)) sel.delete(id); else sel.add(id); renderPlan(); }));
-    }
     const next = el("button", "disc__next", null, { type: "button" });
-    next.append(el("span", null, sel.size ? "Continuar" : "Elige al menos uno"), icon("arrow-right"));
-    next.disabled = !sel.size;
+    const nextTxt = el("span");
+    next.append(nextTxt, icon("arrow-right"));
+    let head = qHead(0), canNext = !!sel.size;
+    // Al marcar un medio sólo cambia lo necesario (sin repintar la pregunta: no parpadea)
+    const sync = () => {
+      nextTxt.textContent = sel.size ? "Continuar" : "Elige al menos uno";
+      next.disabled = !sel.size;
+      if (canNext !== !!sel.size) { canNext = !!sel.size; const h = qHead(0); head.replaceWith(h); head = h; }
+    };
+    for (const [id, label, ic, sub] of MODE_Q) {
+      const b = qOpt(ic, label, sub, sel.has(id), () => { if (sel.has(id)) sel.delete(id); else sel.add(id); b.classList.toggle("is-sel", sel.has(id)); b.setAttribute("aria-pressed", String(sel.has(id))); sync(); });
+      b.setAttribute("aria-pressed", String(sel.has(id)));
+      opts.append(b);
+    }
+    sync();
     next.addEventListener("click", () => {
       S.modes = new Set(sel); S.draftModes = null;
       try { localStorage.setItem(MODES_KEY, JSON.stringify([...S.modes])); } catch { /* modo privado */ }
       if (S.options.length && S.origin) { S.step = "result"; renderPlan(); compute(); } // cambio desde el resultado
       else { S.step = "origin"; renderPlan(); }
     });
-    box.append(qHead(0), el("h3", "disc__title", "¿Cómo quieres moverte?"), el("p", "trv-q__hint", "Elige uno o varios: se calcula cada uno por separado y, si combinarlos es más rápido, también juntos."), opts, next);
+    box.append(head, el("h3", "disc__title", "¿Cómo quieres moverte?"), el("p", "trv-q__hint", "Elige uno o varios: se calcula cada uno por separado y, si combinarlos es más rápido, también juntos."), opts, next);
     return box;
   }
   function askOrigin() {
@@ -1229,28 +1577,39 @@ export async function mount(root, ctx) {
       M.has("car") ? loadParks() : [],
     ]);
     if (token !== S.token) return;
+    // Fuera de la capital (sin paradas de EMT cerca): se suman los interurbanos y los urbanos de la zona
+    let busAll = bus;
+    if (bus) {
+      const far = [from, d].filter((p) => !bus.list.some((n) => Math.abs(n.lat - p.lat) < 0.006 && dist(n, p) < 600));
+      if (far.length) {
+        const reg = await loadRegional(far).catch((e) => { console.warn("[cómo llegar] interurbanos", e); return null; });
+        if (token !== S.token) return;
+        busAll = joinBus(bus, reg);
+      }
+    }
     prog.step(1);
     // Cada medio por separado: Metro (con Metro Ligero), Cercanías y autobús EMT…
     const plans = {
       metro: M.has("metro") ? plan(S.net, from, d, { allow: new Set(["metro", "ligero"]) }) : null,
       cercanias: M.has("cercanias") ? plan(S.net, from, d, { allow: new Set(["cercanias"]) }) : null,
-      bus: bus ? plan(bus, from, d, { reach: 700, goalReach: 700, k: 24 }) : null,
+      bus: busAll ? plan(busAll, from, d, { reach: 1000, goalReach: 1000, k: 24 }) : null,
     };
     // …y, si se eligen varios, el recorrido que los combina
     const netModes = ["metro", "cercanias", "bus"].filter((m) => M.has(m));
     if (netModes.length > 1) {
-      const allow = new Set(netModes.flatMap((m) => (m === "metro" ? ["metro", "ligero"] : m === "bus" ? ["emt"] : [m])));
-      const mix = plan(bus && M.has("bus") ? mixNetwork(S.net, bus) : S.net, from, d, { allow });
+      const allow = new Set(netModes.flatMap((m) => (m === "metro" ? ["metro", "ligero"] : m === "bus" ? [...BUS_MODES] : [m])));
+      const mix = plan(busAll && M.has("bus") ? mixNetwork(S.net, busAll) : S.net, from, d, { allow });
       // Sólo cuenta como combinado si de verdad usa más de un medio
-      if (mix && new Set(mix.legs.filter((l) => l.type === "ride").map((l) => (l.it.mode === "ligero" ? "metro" : l.it.mode))).size > 1) plans.mix = mix;
+      if (mix && new Set(mix.legs.filter((l) => l.type === "ride").map((l) => (l.it.mode === "ligero" ? "metro" : BUS_MODES.has(l.it.mode) ? "bus" : l.it.mode))).size > 1) plans.mix = mix;
     }
     const bike = M.has("bike") ? bikePlan(bikes, from, d) : null;
     prog.step(2);
-    const walkLeg = async (l) => { const sp = await streetPath(ctx, l.from, l.to).catch(() => null); if (sp) { l.street = sp; l.m = sp.m; l.min = sp.m / WALK + (l.type === "transfer" ? 2 : 0); } };
+    // A pie: callejero municipal y, donde no llega (fuera de la capital), la red viaria regional
+    const walkLeg = async (l) => { const sp = (await streetPath(ctx, l.from, l.to).catch(() => null)) ?? (await roadPath(ctx, l.from, l.to).catch(() => null)); if (sp) { l.street = sp; l.m = sp.m; l.min = sp.m / WALK + (l.type === "transfer" ? 2 : 0); } };
     const jobs = [];
     for (const pl of Object.values(plans)) if (pl) for (const l of pl.legs) {
       if ((l.type === "walk" && l.m >= 40) || (l.type === "transfer" && l.from.name !== l.to.name)) jobs.push(walkLeg(l));
-      if (l.type === "ride" && l.it.mode === "emt") jobs.push(busGeometry(l).catch(() => {}));
+      if (l.type === "ride" && BUS_MODES.has(l.it.mode)) jobs.push(busGeometry(l).catch(() => {}));
     }
     let bikeLegs = null;
     if (bike) {
@@ -1259,7 +1618,12 @@ export async function mount(root, ctx) {
     }
     // En coche: por el callejero hasta la actividad (y el aparcamiento disuasorio del Consorcio si hay uno cerca)
     const carLeg = { type: "car", from, to: d, m: dist(from, d) * 1.35 };
-    if (M.has("car")) jobs.push(streetPath(ctx, from, d, { max: 40000, car: true }).then((sp) => { if (sp) { carLeg.street = sp; carLeg.m = sp.m; } }).catch(() => {}));
+    // Red viaria regional (con sentidos de circulación); si no responde, el callejero municipal
+    if (M.has("car")) jobs.push((async () => {
+      const sp = (await roadPath(ctx, from, d, { car: true }).catch((e) => { console.warn("[cómo llegar] red viaria", e); return null; }))
+        ?? (await streetPath(ctx, from, d, { max: 40000, car: true }).catch(() => null));
+      if (sp) { carLeg.street = sp; carLeg.m = sp.m; if (sp.min) carLeg.tmin = sp.min; }
+    })());
     await Promise.all(jobs);
     if (token !== S.token) return;
     prog.step(3);
@@ -1276,7 +1640,7 @@ export async function mount(root, ctx) {
       { id: "bus", ...net("bus") },
       { id: "bike", ...(bikeLegs ? { legs: bikeLegs, km: km(bikeLegs), total: sum(bikeLegs) + 2 } : { none: true }) },
       // Coche: velocidad media urbana orientativa (sin tráfico) y unos minutos para aparcar
-      { id: "car", legs: [Object.assign(carLeg, { min: carLeg.m / CAR })], km: carLeg.m, total: carLeg.m / CAR + 4, park },
+      { id: "car", legs: [Object.assign(carLeg, { min: carLeg.tmin ?? carLeg.m / CAR })], km: carLeg.m, total: (carLeg.tmin ?? carLeg.m / CAR) + 4, park },
     ].filter((o) => o.id === "mix" || M.has(o.id));
     // Sin recomendación: se mantiene el modo que eligió la persona (o el primero disponible)
     const avail = S.options.filter((o) => !o.none);
@@ -1440,7 +1804,7 @@ export async function mount(root, ctx) {
     } else if (opt.id === "car") {
       const l = legs[0];
       stop("pin-tear", originLabel(), "Salida", ORIGIN);
-      leg(`En coche · ${fmtM(l.m)}${l.street ? viaTxt(l.street.streets) : " aprox."}`, { label: "Coche", color: "#22A447" }, null, l);
+      leg(`En coche · ${fmtM(l.m)}${l.street ? viaTxt(l.street.streets, true) : " aprox."}`, { label: "Coche", color: "#22A447" }, null, l);
       if (opt.park) {
         const pay = String(opt.park.pay ?? "").toLowerCase() === "libre" ? "gratuito" : (opt.park.pay ?? "");
         stop("P", opt.park.name, `Aparcamiento disuasorio · ${opt.park.spots ?? "—"} plazas${pay ? ` · ${pay}` : ""} · a ${fmtM(dist(opt.park, d))} de la actividad`, "#22A447");
@@ -1452,8 +1816,10 @@ export async function mount(root, ctx) {
     }
     stop("star", d.r.title, d.r.venue, DEST);
     const note = {
-      car: "Recorrido por el callejero: no tiene en cuenta sentidos de circulación, tráfico, zonas de bajas emisiones ni estacionamiento regulado.",
-      bus: "Red de la EMT según el Consorcio: sin horarios ni frecuencias en tiempo real.",
+      car: legs[0]?.street?.osm
+        ? "Recorrido por la red viaria (© colaboradores de OpenStreetMap): respeta los sentidos de circulación, pero no el tráfico, las zonas de bajas emisiones ni el estacionamiento regulado."
+        : "Recorrido por el callejero: no tiene en cuenta sentidos de circulación, tráfico, zonas de bajas emisiones ni estacionamiento regulado.",
+      bus: "Red de la EMT y, fuera de la capital, interurbanos y urbanos del Consorcio: sin horarios ni frecuencias en tiempo real.",
       mix: "Combina los medios elegidos con cambios a pie entre estaciones y paradas cercanas (sin horarios en tiempo real).",
     }[opt.id];
 

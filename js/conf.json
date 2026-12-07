@@ -68,6 +68,7 @@
       "link": "link",
       "district": "district"
     },
+    "_limites": "Distritos y barrios se leen del grupo «Límites administrativos» de la escena (por título). Las URL de districts y neighborhoods sólo se usan si la escena no trae esas capas.",
     "districts": {
       "url": "https://services-eu1.arcgis.com/UrtTdLP2PYSxwtI6/arcgis/rest/services/L%C3%ADmites_administrativos_oficiales_del_Ayuntamiento_de_Madrid/FeatureServer/2",
       "nameField": "NOMBRE",
@@ -84,6 +85,31 @@
     "_nota": "«Cómo llegar»: todo procede de los servicios públicos ArcGIS del Consorcio Regional de Transportes de Madrid (sin servicios de rutas ni créditos). La ruta en Metro, Metro Ligero y Cercanías se calcula en el navegador con los tramos de cada línea.",
     "base": "https://services5.arcgis.com/UxADft6QPcvFyDU1/arcgis/rest/services/",
     "defaultOrigin": { "mode": "metro", "name": "SOL" },
+    "services": {
+      "_nota": "Servicios del Consorcio (nombre dentro de «base») y número de capa de cada dato. stations: estaciones o paradas · accesses: accesos · segments: tramos con geometría · stops: paradas por itinerario.",
+      "metro": { "service": "M4_Red", "stations": 0, "accesses": 1, "segments": 4, "stops": 5 },
+      "ligero": { "service": "Red_MetroLigero", "stations": 0, "accesses": 1, "segments": 4, "stops": 5 },
+      "cercanias": { "service": "M5_Red", "stations": 0, "accesses": 1, "segments": 4, "stops": 5 },
+      "emt": { "service": "M6_Red", "stations": 0, "segments": 2, "stops": 3 },
+      "inter": { "service": "M8_Red", "stations": 0, "segments": 2, "stops": 3 },
+      "urbano": { "service": "M9_Red", "stations": 0, "segments": 2, "stops": 3 },
+      "bikes": { "service": "Bici_Publica_TP", "stations": 2, "racks": 3 },
+      "parkings": { "service": "AparcamientosCM", "layer": 0 },
+      "fareZones": { "service": "CoronasTarifarias_Vigentes_CRTM", "layer": 0 },
+      "metroWalk": { "service": "Viaje de Red de Metro - Estaciones (5 10 15 Minutos)", "layer": 0 }
+    },
+    "streets": {
+      "_nota": "Callejero municipal para los caminos a pie y en bici: capa de la escena, localizada por su título. nameField: campo con el nombre de la calle.",
+      "layerTitle": "TramosCalleMadrid",
+      "nameField": "Texto"
+    },
+    "roads": {
+      "_nota": "Red viaria de toda la Comunidad para el coche y para los tramos a pie fuera de la capital (donde no llega el callejero municipal). Se usa la capa de la escena con este título (vías de OpenStreetMap); si la escena no la tuviera, la dirección de «url». enabled: false vuelve a usar sólo el callejero municipal. timeoutMs: tope por petición.",
+      "enabled": true,
+      "layerTitle": "OpenStreetMap Highways for Europe",
+      "url": "https://services-eu1.arcgis.com/zci5bUiJ8olAal7N/arcgis/rest/services/OpenStreetMap_Highways_for_Europe/FeatureServer/0",
+      "timeoutMs": 12000
+    },
     "nearRail": 900,
     "nearBus": 350,
     "nearBike": 500
@@ -150,6 +176,10 @@
     ]
   },
   "ui": {
+    "mapModes": {
+      "_nota": "Mapa base: la visibilidad de sus capas (lugares y etiquetas, edificios) es la guardada en la escena; la app no la cambia y el mapa claro copia la misma. Sólo se enfatiza el texto de las etiquetas: blanco sobre el mapa oscuro, oscuro sobre el claro. labelOpacity: 1 = texto pleno.",
+      "labelOpacity": 1
+    },
     "defaultPanel": null,
     "showCameraInFooter": true,
     "loaderMaxWaitMs": 12000,

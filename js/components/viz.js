@@ -14,9 +14,9 @@
    zonas 3D son la única capa auxiliar (polígonos agregados, oculta en la lista).
    Pestaña «Red Viva»: volume.js.
    ========================================================================= */
-import { el, nf, tabs, chips, formField, formPanel } from "./dom.js";
+import { el, nf, icon, tabs, chips, formField, formPanel } from "./dom.js";
 import { getAnalysisData, themeById } from "./analysis.js";
-import { setBeaconStyle, resetBeaconStyle } from "./beacons.js";
+import { setBeaconStyle, resetBeaconStyle, urgency, badgeSvg, highlightMarkers } from "./beacons.js";
 import { focusExtent } from "./focus.js";
 import { openActivityCard } from "./symbology.js";
 import { getFilters, subscribe, selection as sharedSelection, filterForm, resetFilters, sectionOfRows, getSections, initFilters } from "./filters.js";
@@ -49,14 +49,16 @@ const selection = () => sharedSelection(V.data.rows).filter((r) => r.geometry);
 // -------------------------------------------------------------------------
 const START_STOPS = [[0, "#3CF2C4", "En curso"], [2, "#FFFFFF", "Empieza en ≤ 2 días"], [7, "#6E9BFF", "3–7 días"], [30, "#3F63E0", "8–30 días"], [Infinity, "#8C9BB0", "Más adelante"]];
 const COLOR_BY = {
-  urgency: { title: "Urgencia", legend: [["#FF5577", "Termina en ≤ 3 días"], ["#FFC857", "≤ 10 días"], ["#3CF2C4", "≤ 45 días"], ["#6E9BFF", "Más de 45 días"]], fn: null },
+  urgency: { title: "Urgencia", what: "cuánto falta para que termine", legend: [["#FF5577", "Termina en 3 días o menos"], ["#FFC857", "Entre 4 y 10 días"], ["#3CF2C4", "Entre 11 y 45 días"], ["#6E9BFF", "Más de 45 días"]], fn: null },
   start: {
-    title: "Cuándo empieza", legend: START_STOPS.map(([, c, l]) => [c, l]),
+    title: "Cuándo empieza", what: "cuándo empieza", legend: START_STOPS.map(([, c, l]) => [c, l]),
     fn: (r) => { if (r.estado === "En curso") return START_STOPS[0][1]; const d = r.start ? (r.start - now()) / DAY : Infinity; return (START_STOPS.find(([lim], i) => i > 0 && d <= lim) ?? START_STOPS[4])[1]; },
   },
-  theme: { title: "Temática", legend: null, fn: (r) => themeById(r.theme).color },
-  price: { title: "Precio", legend: [["#3CF2C4", "Gratis"], ["#FFC857", "De pago"]], fn: (r) => (r.free ? "#3CF2C4" : "#FFC857") },
+  theme: { title: "Temática", what: "la temática", legend: null, fn: (r) => themeById(r.theme).color },
+  price: { title: "Precio", what: "si es gratis o de pago", legend: [["#3CF2C4", "Gratis"], ["#FFC857", "De pago"]], fn: (r) => (r.free ? "#3CF2C4" : "#FFC857") },
 };
+/** Color de urgencia de una actividad (el de los marcadores por defecto). */
+const urgencyOf = (r) => urgency(r.end ? Math.ceil((r.end - now()) / DAY) : null);
 /** Color dominante de un punto con varias actividades. */
 const dominant = (fn) => (list) => { const c = new Map(); for (const r of list) { const k = fn(r); c.set(k, (c.get(k) ?? 0) + 1); } return [...c.entries()].sort((a, b) => b[1] - a[1])[0][0]; };
 
@@ -166,6 +168,7 @@ async function apply() {
   await ensure(V.ctx);
   if (V.zoneLevel === "section" || scopeOf().level === "section") V.secOf = await sectionOfRows();
   clearRender();
+  if (V.hl) { V.hl = null; highlightMarkers(null); }
   const sel = selection();
   V.sel = sel;
   const cb = COLOR_BY[V.colorBy];
@@ -236,8 +239,10 @@ export async function mount(root, ctx) {
   t.select("modes");
 
   // Filtros comunes (los mismos y sincronizados en Buscar, Indicadores y Agenda)
-  const resetBtn = el("button", "lyr__action", null, { type: "button", title: "Representación por defecto y sin filtros" });
-  resetBtn.append(el("span", null, "Todo por defecto"));
+  const resetBtn = el("button", "sm__reset", null, { type: "button", title: "Marcadores por urgencia y sin filtros" });
+  const resetTxt = el("span");
+  resetTxt.append(el("strong", null, "Restablecer"), el("small", null, "Marcadores por urgencia, sin filtros"));
+  resetBtn.append(icon("reset"), resetTxt);
   resetBtn.addEventListener("click", resetAll);
   // Comunes a Representaciones y Red Viva: van encima de las pestañas
   const form = filterForm(ctx, V.data, { key: "smart" });
@@ -263,44 +268,96 @@ export async function mount(root, ctx) {
     }
 
     // ------------------------------------------------ Leyenda y ranking
-    const legend = el("div", "viz__legend");
-    const lg = (color, label, n) => { const r = el("div", "viz__lg"); const sw = el("i"); sw.style.background = color; r.append(sw, el("span", null, label)); if (n != null) r.append(el("b", null, nf.format(n))); legend.append(r); };
-    const selRows = V.sel ?? [];
-    if (V.render === "heat") lg("linear-gradient(90deg, rgba(60,242,196,.2), #3CF2C4, #6E9BFF, #fff)", "Menos → más actividad");
-    else if (V.render === "zones") lg("linear-gradient(90deg, rgba(20,40,60,.4), #3CF2C4, #6E9BFF, #fff)", `Altura y color = nº de actividades por ${ZONE_TXT[V.zoneLevel].toLowerCase().replace(/s$/, "")}`);
-    else {
-      if (V.render === "columns") lg("linear-gradient(0deg, rgba(60,242,196,.3), #3CF2C4)", "Altura = nº de actividades en el lugar");
-      const cb = COLOR_BY[V.colorBy];
-      if (cb.legend) for (const [c, l] of cb.legend) lg(c, l, cb.fn ? selRows.filter((r) => cb.fn(r) === c).length : null);
-      else {
-        const counts = new Map();
-        for (const r of selRows) counts.set(r.theme, (counts.get(r.theme) ?? 0) + 1);
-        for (const [id, n] of [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)) lg(themeById(id).color, themeById(id).title, n);
-      }
-    }
-    const rank = el("ol", "rank");
-    if (V.render === "zones" && V.zoneRank) {
-      for (const z of V.zoneRank.slice(0, 8)) {
-        const li = el("li", null, null, { tabindex: "0", role: "button" });
-        li.append(el("span", null, z.name), el("b", null, nf.format(z.n)));
-        li.addEventListener("click", () => focusExtent(ctx, z.geometry.extent));
-        rank.append(li);
-      }
+    const selRows = V.sel ?? selection();
+    const total = selRows.length;
+    const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
+    const legend = el("div", "vlg");
+    // Muestra con el mismo símbolo que se ve en el mapa
+    const swatch = (n, color) => { const sw = el("span", "vlg__sw"); const im = el("img", null, null, { src: badgeSvg(n, color, false), alt: "", width: "20", height: "20" }); sw.append(im); return sw; };
+    const ramp = (grad, lo, hi, note) => {
+      const box = el("div", "vlg__ramp");
+      const bar = el("i"); bar.style.background = grad;
+      const ends = el("div", "vlg__ends");
+      ends.append(el("span", null, lo), el("span", null, hi));
+      box.append(bar, ends);
+      legend.append(el("p", "vlg__what", note), box);
+    };
+    if (V.render === "heat") ramp("linear-gradient(90deg, rgba(60,242,196,.25), #3CF2C4, #6E9BFF, #dfe8ff)", "Poca actividad", "Mucha", "El color indica dónde se concentran las actividades en curso o que empiezan esta semana.");
+    else if (V.render === "zones") {
+      const ns = (V.zoneRank ?? []).map((z) => z.n), unit = ZONE_TXT[V.zoneLevel].toLowerCase().replace(/(es|s)$/, "");
+      ramp("linear-gradient(90deg, #16324a, #3CF2C4, #6E9BFF, #dfe8ff)", ns.length ? nf.format(Math.min(...ns)) : "Menos", ns.length ? nf.format(Math.max(...ns)) : "Más", `Altura y color: número de actividades de cada ${unit}.`);
     } else {
-      const byVenue = new Map();
-      for (const r of selRows) { const k = r.venue; if (!byVenue.has(k)) byVenue.set(k, []); byVenue.get(k).push(r); }
-      for (const [venue, list] of [...byVenue.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 8)) {
-        const li = el("li", null, null, { tabindex: "0", role: "button" });
-        li.append(el("span", null, venue), el("b", null, nf.format(list.length)));
-        li.addEventListener("click", () => openActivityCard(ctx, list[0].oid, { fly: true }));
-        rank.append(li);
+      const cb = COLOR_BY[V.colorBy], fn = cb.fn ?? urgencyOf;
+      // Clases con su recuento: las de la leyenda fija o, por temática, las más frecuentes
+      const groups = new Map();
+      for (const r of selRows) { const c = fn(r); if (!groups.has(c)) groups.set(c, []); groups.get(c).push(r); }
+      let classes;
+      if (cb.legend) classes = cb.legend.map(([color, label]) => ({ color, label, rows: groups.get(color) ?? [] }));
+      else {
+        const byTheme = new Map();
+        for (const r of selRows) { if (!byTheme.has(r.theme)) byTheme.set(r.theme, []); byTheme.get(r.theme).push(r); }
+        classes = [...byTheme.entries()].sort((x, y) => y[1].length - x[1].length).slice(0, 8).map(([id, rows]) => ({ color: themeById(id).color, label: themeById(id).title, rows }));
+      }
+      legend.append(el("p", "vlg__what", `${V.render === "columns" ? "La altura es el número de actividades del lugar; el color" : "El color de cada marcador"} indica ${cb.what}.`));
+      // Reparto de un vistazo
+      const share = el("div", "vlg__share", null, { role: "img", "aria-label": classes.map((c) => `${c.label}: ${pct(c.rows.length)} %`).join(", ") });
+      for (const c of classes) if (c.rows.length) { const seg = el("i"); seg.style.background = c.color; seg.style.flexGrow = String(c.rows.length); share.append(seg); }
+      if (total) legend.append(share);
+      const list = el("div", "vlg__list");
+      for (const c of classes) {
+        const on = V.hl === c.color;
+        const b = el("button", `vlg__row${on ? " is-on" : ""}${c.rows.length ? "" : " is-empty"}`, null, { type: "button", "aria-pressed": String(on), title: c.rows.length ? (on ? "Quitar el resalte" : "Resaltar en el mapa") : "Sin actividades" });
+        const sw = swatch(1, c.color);
+        const n = el("b", null, nf.format(c.rows.length));
+        b.append(sw, el("span", "vlg__lbl", c.label), n, el("small", null, `${pct(c.rows.length)} %`));
+        b.disabled = !c.rows.length;
+        // Pulsar una clase la resalta en el mapa (y otra vez la suelta)
+        b.addEventListener("click", () => { V.hl = on ? null : c.color; highlightMarkers(V.hl ? c.rows.map((r) => r.oid) : null); render(); });
+        list.append(b);
+      }
+      legend.append(list);
+      if (V.render === "markers") {
+        const hint = el("div", "vlg__hint");
+        const sw = swatch(8, "#6E9BFF");
+        hint.append(sw, el("span", null, "Un número indica cuántas actividades hay en ese mismo lugar."));
+        legend.append(hint);
       }
     }
 
+    // Ranking con barras proporcionales
+    const rank = el("ol", "vrank");
+    const row = (name, sub, n, max, color, go) => {
+      const li = el("li");
+      const b = el("button", "vrank__row", null, { type: "button", title: `Ir a ${name}` });
+      const t = el("span", "vrank__t");
+      t.append(el("strong", null, name));
+      if (sub) t.append(el("small", null, sub));
+      const bar = el("i", "vrank__bar"); bar.style.setProperty("--w", `${Math.max(4, Math.round((n / max) * 100))}%`); bar.style.setProperty("--c", color);
+      b.append(t, el("b", null, nf.format(n)), bar);
+      b.addEventListener("click", go);
+      li.append(b);
+      rank.append(li);
+    };
+    if (V.render === "zones" && V.zoneRank?.length) {
+      const top = V.zoneRank.slice(0, 8), max = top[0].n || 1;
+      for (const z of top) row(z.name, null, z.n, max, "#3d6fe8", () => focusExtent(ctx, z.geometry.extent));
+    } else {
+      const byVenue = new Map();
+      for (const r of selRows) { const k = r.venue; if (!byVenue.has(k)) byVenue.set(k, []); byVenue.get(k).push(r); }
+      const top = [...byVenue.entries()].sort((x, y) => y[1].length - x[1].length).slice(0, 8), max = top[0]?.[1].length || 1;
+      const fn = COLOR_BY[V.colorBy].fn ?? urgencyOf;
+      for (const [venue, list] of top) row(venue, [list[0].barrio, list[0].district].filter(Boolean).join(" · "), list.length, max, V.render === "markers" || V.render === "columns" ? dominant(fn)(list) : "#3d6fe8", () => openActivityCard(ctx, list[0].oid, { fly: true }));
+    }
+    if (!rank.children.length) rank.append(el("li", "vrank__empty", "Ninguna actividad cumple los filtros."));
+
+    const isDefault = V.render === "markers" && V.colorBy === "urgency";
+    resetBtn.classList.toggle("is-default", isDefault);
+    const count = el("b", "sm__count", `${nf.format(total)} actividad${total === 1 ? "" : "es"}`);
+    const lgTitle = el("div", "section-title", "Cómo leer el mapa"); lgTitle.append(count);
     body.replaceChildren(
       el("div", "section-title", "Representación"), grid,
       ...(sub ? [formPanel([sub])] : []),
-      el("div", "section-title", "Leyenda"), legend,
+      lgTitle, legend,
       el("div", "section-title", V.render === "zones" ? "Zonas con más actividades" : "Lugares con más actividades"), rank,
       resetBtn,
     );
