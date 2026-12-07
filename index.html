@@ -7,6 +7,13 @@
   <meta name="description" content="Visor 3D de las actividades de la ciudad de Madrid." />
   <meta name="theme-color" content="#0a0f17" />
   <link rel="icon" href="resources/icons/favicon.svg" type="image/svg+xml" />
+  <!-- App instalable (PWA) -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="resources/icons/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Actividades" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
   <!-- Precarga del visor: el SDK queda en caché antes de entrar -->
   <link rel="preconnect" href="https://js.arcgis.com" crossorigin />
@@ -82,5 +89,6 @@
   </div>
 
   <script type="module" src="js/welcome.js"></script>
+  <script type="module" src="js/pwa.js"></script>
 </body>
 </html>
