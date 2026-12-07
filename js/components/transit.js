@@ -17,7 +17,7 @@
    · En la escena: estética de plano de transporte (color oficial de cada
      línea con filete, caminos a pie en puntos, salida y destino marcados).
    ========================================================================= */
-import { el, icon as calciteIcon, nf, toast, stepNav } from "./dom.js";
+import { el, icon as calciteIcon, toast, stepNav } from "./dom.js";
 
 /**
  * Iconos: Calcite no tiene metro, tren ni tranvía (y algunos otros nombres no

@@ -9,7 +9,7 @@ Capa de **puntos** (el punto es el centro de la vista cuando se envía la opini�
 | Campo | Tipo | Longitud | Contenido |
 |---|---|---|---|
 | `puntuacion` | Entero corto | — | 1 (muy mal) a 5 (me encanta). Obligatorio |
-| `categoria` | Texto | 32 | `general`, `encontrar`, `descubre`, `mapa`, `datos`, `rendimiento`, `error`, `idea` |
+| `categoria` | Texto | 32 | `general`, `encontrar`, `descubre`, `llegar`, `mapa`, `datos`, `tilo`, `error`, `idea` (antes también `rendimiento`, ahora dentro de `error`) |
 | `comentario` | Texto | 1000 | Texto libre opcional |
 | `herramienta` | Texto | 32 | Panel abierto al opinar (`search`, `calendar`, `discover`…) o `escena` |
 | `dispositivo` | Texto | 16 | `escritorio` o `movil` |

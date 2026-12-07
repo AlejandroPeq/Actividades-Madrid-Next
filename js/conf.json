@@ -169,6 +169,6 @@
   "tools": [
     { "id": "weather",  "group": "Ambiente", "title": "El tiempo",       "icon": "partly-cloudy", "module": "weather",                            "shortcut": "T", "hint": "Previsión, lluvia y viento animados en la escena" },
     { "id": "guide",    "group": "Ayuda",    "title": "Cómo se usa", "icon": "question",         "action": "guide",                                 "shortcut": "G", "hint": "Recorrido paso a paso por las herramientas" },
-    { "id": "feedback", "group": "Ayuda",    "title": "Tu opinión",  "icon": "speech-bubble-social", "action": "feedback",                          "shortcut": "F", "hint": "Cuéntanos qué te parece en 10 segundos" }
+    { "id": "feedback", "group": "Ayuda",    "title": "Tu opinión",  "icon": "speech-bubble-social", "action": "feedback",                          "shortcut": "F", "hint": "Cuéntanos qué te parece: menos de dos minutos" }
   ]
 }

@@ -41,7 +41,7 @@ const B = {
 // SVG de la insignia
 // -------------------------------------------------------------------------
 const svgCache = new Map();
-function badgeSvg(n, color, dim) {
+export function badgeSvg(n, color, dim) {
   const key = `${n}|${color}|${dim ? 1 : 0}`;
   if (svgCache.has(key)) return svgCache.get(key);
   const op = dim ? 0.45 : 1;

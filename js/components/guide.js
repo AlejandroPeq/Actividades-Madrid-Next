@@ -11,6 +11,7 @@
    ========================================================================= */
 import { el, icon } from "./dom.js";
 import { tiloSvg, tiloAvatar } from "./tilo.js";
+import { badgeSvg } from "./beacons.js";
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -26,7 +27,8 @@ function mobileSteps(ctx) {
   return [
     { section: "Empezar", title: "Hola, soy Tilo", text: "Tu guía en Actividades Madrid. Te enseño lo esencial en un minuto y, cuando actives tu ubicación, te avisaré de lo que tengas cerca. Avanza con «Siguiente» o salta a cualquier paso desde el índice.", demo: "tilo", before: close },
     { section: "Empezar", title: "Muévete por la ciudad", text: "Con los dedos, como en cualquier mapa del móvil.", demo: "m-touch", before: close },
-    { section: "Empezar", title: "Toca una actividad", text: "Cada marcador es un lugar y su número indica cuántas actividades hay. Al tocarlo, la ficha se abre abajo y el mapa se centra en planta con los nombres de las calles.", demo: "m-marker", before: close },
+    { section: "Empezar", title: "Cómo leer el mapa", text: "Cada símbolo es un lugar con actividades. Te cuento qué significan su forma, su número y su color.", demo: "symbols", before: close },
+    { section: "Empezar", title: "Toca una actividad", text: "Al tocar un símbolo, la ficha se abre abajo y el mapa se centra en planta con los nombres de las calles.", demo: "m-marker", before: close },
     { section: "Empezar", title: "La hoja inferior", text: "Todo se abre en una hoja que puedes arrastrar con el dedo. Arriba a la derecha tiene los botones de ampliar o reducir y de cerrar.", demo: "m-sheet", before: close },
     { section: "Herramientas", target: tab("discover"), title: "Descubre", text: "Te proponemos un plan con actividades reales de ese día, ordenadas por horario y cercanía.", anim: "pulse", demo: "m-discover", before: close },
     { section: "Herramientas", target: tab("search"), title: "Buscar", text: "Los filtros (cuándo, dónde, temática, precio y horario) son los mismos en todas las herramientas.", anim: "pulse", demo: "m-search", before: close },
@@ -35,7 +37,7 @@ function mobileSteps(ctx) {
     { section: "Herramientas", target: "#btnFavs", title: "Marcados", text: "Pulsa el marcador con «+» de cualquier actividad para guardarla. Arriba, en el icono de marcadores, tendrás tu itinerario: ordenado por cercanía, con el transporte y lo que hay cerca de cada parada. Se borra al cerrar la pestaña.", anim: "pulse", demo: "m-marks", before: close },
     { section: "Llegar", title: "Cómo llegar", text: "Desde la ficha de cualquier actividad. Los tiempos son orientativos.", demo: "m-route", before: close },
     { section: "Llegar", target: ".scnav", title: "Controles de la escena", text: "A la derecha del mapa: acercar y alejar, brújula, 2D o 3D, vista inicial, tu ubicación y tu opinión. Al activar tu ubicación te digo qué actividades tienes cerca. El modo claro o noche está arriba, en la cabecera.", anim: "pulse", demo: "m-tools", before: close },
-    { section: "Llegar", target: tab("guide"), title: "¡Listo!", text: "Vuelve a esta ayuda cuando quieras desde aquí.", anim: "pulse", demo: "outro", before: close },
+    { section: "Llegar", target: tab("guide"), title: "¡Listo!", text: "No te dejo solo: seguiré contigo durante toda la visita. Activa «Mi ubicación» y mi radar de actividades te dirá qué tienes cerca. Vuelve a esta ayuda cuando quieras desde aquí.", anim: "pulse", demo: "radar", before: close },
   ];
 }
 
@@ -47,7 +49,8 @@ function steps(ctx) {
     // 1 · Lo básico: escena, marcadores, barra y panel
     { section: "Empezar", title: "Hola, soy Tilo", text: "Tu guía en el visor 3D. Cuando actives tu ubicación te avisaré de lo que tengas cerca. Te enseño a manejarlo en un minuto. Avanza con los botones o con ← →, o salta a cualquier paso desde el índice.", demo: "tilo" },
     { section: "Empezar", title: "Muévete por la escena", text: "Arrastra para desplazarte, arrastra con el botón derecho para girar e inclinar, y usa la rueda para acercarte.", demo: "navigate", before: () => dock.closeAll() },
-    { section: "Empezar", title: "Lee las actividades", text: "Cada marcador agrupa las actividades de un mismo lugar y muestra cuántas hay. Su color indica la más urgente (rosa: termina en ≤3 días). Haz clic para ver la ficha; con la chincheta la anclas arriba a la derecha.", demo: "popup" },
+    { section: "Empezar", title: "Cómo leer el mapa", text: "Cada símbolo es un lugar con actividades. Te cuento qué significan su forma, su número y su color.", demo: "symbols", before: () => dock.closeAll() },
+    { section: "Empezar", title: "Abre una actividad", text: "Haz clic en un símbolo para ver la ficha de ese lugar y recorrer sus actividades; con la chincheta la anclas arriba a la derecha.", demo: "popup" },
     { section: "Empezar", target: "#toolDock", title: "La barra de herramientas", text: "Todo se maneja desde aquí: Descubre, Escena 3D, El tiempo, Analizar (Indicadores y Smart Mapping) y Ayuda.", anim: "pulse", demo: "dock", before: () => dock.closeAll() },
     { section: "Empezar", target: "#sidePanel", title: "El panel lateral", text: "Las herramientas se abren aquí, en blanco para leer mejor. » lo amplía, « lo devuelve a su tamaño y la X lo cierra.", anim: "pulse", demo: "layers", before: async () => { dock.closeAll(); await ctx.openPanel("layers"); } },
     // 2 · Encontrar planes y actividades
@@ -70,7 +73,7 @@ function steps(ctx) {
     // 5 · Más
     { section: "Más", target: "#btnCommand", title: "Paleta de comandos", text: "Ctrl K abre cualquier panel, herramienta o distrito al instante.", anim: "click", before: () => dock.closeAll() },
     { section: "Más", target: "#authSlot", title: "Tu sesión", text: "Inicia sesión con ArcGIS para acceder al contenido de tu organización, a Google 3D y a la IA de ArcGIS en Descubre.", anim: "pulse" },
-    { section: "Más", title: "¡Listo!", text: "Repite la guía cuando quieras desde Ayuda → Cómo se usa o con la tecla G.", demo: "outro", before: () => dock.closeAll() },
+    { section: "Más", title: "¡Listo!", text: "No te dejo solo: seguiré contigo durante toda la visita. Activa «Mi ubicación» y mi radar de actividades te dirá qué tienes cerca. Repite la guía cuando quieras desde Ayuda → Cómo se usa o con la tecla G.", demo: "radar", before: () => dock.closeAll() },
   ];
 }
 
@@ -222,15 +225,56 @@ function phoneDemo(kind) {
   return d;
 }
 
+/**
+ * Tilo explica la simbología con los mismos símbolos que dibuja la escena
+ * (badgeSvg de beacons.js): forma y número = cuántas hay; color y latido =
+ * cuánto falta para que termine la que antes acaba.
+ */
+function symbolsDemo() {
+  const d = el("div", "gdemo gdemo--symbols");
+  const fig = (n, color, size, cap, extra = "") => {
+    const f = el("figure", `gsym__fig ${extra}`.trim());
+    const b = el("span", "gsym__b");
+    b.style.setProperty("--s", `${size}px`);
+    b.style.setProperty("--c", color);
+    b.append(el("img", null, null, { src: badgeSvg(n, color, false), alt: "", width: size, height: size }));
+    f.append(b, el("figcaption", null, cap));
+    return f;
+  };
+  const block = (num, kicker, title, cls, figs) => {
+    const b = el("section", `gsym__blk ${cls}`);
+    const h = el("h6");
+    h.append(el("em", null, num), el("b", null, kicker), el("span", null, title));
+    const row = el("div", "gsym__row");
+    row.append(...figs);
+    b.append(h, row);
+    return b;
+  };
+  const say = el("p", "gsym__say");
+  say.append(tiloAvatar(34), el("span", null, "Si en un lugar hay varias, manda la que antes termina. Y cuanto antes termina, más rápido late el símbolo."));
+  d.append(
+    block("1", "Forma y número", "cuántas actividades hay", "gsym__blk--shape", [
+      fig(1, "#3CF2C4", 24, "Una sola"), fig(3, "#3CF2C4", 32, "De 2 a 5"), fig(8, "#3CF2C4", 38, "De 6 a 15"), fig(20, "#3CF2C4", 44, "16 o más"),
+    ]),
+    block("2", "Color", "cuánto falta para que termine", "gsym__blk--color", [
+      fig(1, "#FF5577", 26, "3 días o menos", "is-pulse p1"), fig(1, "#FFC857", 26, "Hasta 10 días", "is-pulse p2"), fig(1, "#3CF2C4", 26, "Hasta 45 días", "is-pulse p3"), fig(1, "#6E9BFF", 26, "Más de 45", "is-pulse p3"),
+    ]),
+    say,
+  );
+  return d;
+}
+
 /** Pequeñas animaciones ilustrativas (CSS puro, sin coste para la escena). */
 function demo(kind) {
   if (!kind) return null;
+  if (kind === "symbols") return symbolsDemo();
   if (kind === "mesh" || kind === "columns") return canvasDemo(kind);
   if (PHONE[kind]) return phoneDemo(kind);
   const d = el("div", `gdemo gdemo--${kind}`, null, { "aria-hidden": "true" });
   const cells = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
   const html = {
     intro: '<span class="gd-logo"></span><span class="gd-orbit"></span>',
+    radar: `<span class="gd-radar"><i class="r1"></i><i class="r2"></i><i class="r3"></i><b class="sweep"></b><em class="p1"></em><em class="p2"></em><em class="p3"></em><em class="p4"></em><em class="p5"></em></span><span class="gd-tilo tilo">${tiloSvg()}</span>`,
     tilo: `<span class="gd-orbit"></span><span class="gd-tilo tilo">${tiloSvg()}</span><span class="gd-bubble">¡Hola!</span>`,
     navigate: '<div class="gd-map"></div><div class="gd-mouse"><b class="l"></b><b class="r"></b><b class="w"></b></div><span class="gd-label"><em class="a">arrastrar</em><em class="b">girar</em><em class="c">zoom</em></span>',
     popup: '<div class="gd-map"></div><span class="gd-pin c"></span><span class="gd-pin k"></span><span class="gd-pin c2"></span><span class="gd-card"><i></i><i></i><i></i></span><span class="gd-hand"></span>',
@@ -266,6 +310,15 @@ let active = null;
 export function startGuide(ctx) {
   if (active) return;
   const list = steps(ctx);
+  // Pasos ya vistos (se recuerdan entre visitas, por título): el índice los marca con un check
+  const SEEN_KEY = "amv:guideSteps";
+  let seen = new Set();
+  try { seen = new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]")); } catch { /* modo privado */ }
+  const markSeen = (st) => {
+    if (seen.has(st.title)) return;
+    seen.add(st.title);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch { /* modo privado */ }
+  };
   let i = 0;
   let loop = 0;
 
@@ -308,8 +361,9 @@ export function startGuide(ctx) {
     list.forEach((st, k) => {
       if (st.section !== sec) { sec = st.section; indexBox.append(el("h5", null, sec)); ol = el("ol"); indexBox.append(ol); }
       const li = el("li");
-      const b = el("button", k === i ? "is-current" : "", null, { type: "button" });
-      b.append(el("span", null, String(k + 1).padStart(2, "0")), el("b", null, st.title));
+      const done = seen.has(st.title);
+      const b = el("button", `${k === i ? "is-current" : ""}${done ? " is-seen" : ""}`.trim(), null, { type: "button" });
+      b.append(el("span", null, String(k + 1).padStart(2, "0")), el("b", null, st.title), el("i", "guide__chk", null, { role: "img", "aria-label": done ? "Visto" : "Sin ver" }));
       b.addEventListener("click", () => { toggleIndex(false); show(k); });
       li.append(b);
       ol.append(li);
@@ -410,14 +464,16 @@ export function startGuide(ctx) {
     loop = setInterval(play, 3600);
   }
 
-  async function show(n) {
+  // Cambio de paso inmediato: el contenido se pinta al pulsar. Sólo si el paso
+  // prepara algo (cerrar un panel, abrir la barra) se vuelve a medir el foco
+  // cuando termina esa transición, sin hacer esperar a la tarjeta.
+  let turn = 0;
+  function show(n) {
+    const my = ++turn;
     i = Math.max(0, Math.min(list.length - 1, n));
     const s = list[i];
+    markSeen(s);
     root.dataset.anim = s.anim ?? "";
-    await s.before?.();
-    // esperar a que el despliegue de la barra termine antes de medir
-    // (al abrir la guía en un paso sin objetivo no hay nada que medir: se muestra al instante)
-    await new Promise((res) => setTimeout(res, s.before && (placed || s.target) ? 420 : 0));
     badge.textContent = `${String(i + 1).padStart(2, "0")} / ${String(list.length).padStart(2, "0")}`;
     title.textContent = s.title;
     text.textContent = s.text;
@@ -431,9 +487,20 @@ export function startGuide(ctx) {
     card.classList.remove("is-in");
     void card.offsetWidth;
     card.classList.add("is-in");
-    const { r, cardBox } = place();
-    animateCursor(s.anim === "click" ? r : null, cardBox);
     ring.classList.toggle("is-pulse", s.anim === "pulse");
+    let key = null;
+    const settle = () => {
+      if (my !== turn || !active) return;
+      const { r, cardBox } = place();
+      const k = r ? `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}` : "";
+      if (k === key) return; // nada se ha movido: no se reinicia el cursor
+      key = k;
+      animateCursor(s.anim === "click" ? r : null, cardBox);
+    };
+    let pending = null;
+    try { pending = s.before?.(); } catch (err) { console.warn("[guide]", err); }
+    settle();
+    if (s.before && s.target) Promise.resolve(pending).catch(() => {}).then(() => setTimeout(settle, 380));
   }
 
   function close() {

@@ -373,13 +373,6 @@ async function rebuild(ctx) {
 }
 const repaint = () => S.node?.requestRender?.();
 
-/** API para la guía y la paleta: activar el volumen sin abrir el panel. */
-export async function showVolume(ctx, on = true) {
-  S.visible = on;
-  await rebuild(ctx);
-  notify();
-}
-
 export async function mount(root, ctx) {
   await ctx.ready;
   const intro = el("p", "tool-intro");

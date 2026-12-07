@@ -27,8 +27,6 @@ export function tiloSvg() {
     <rect x="12" y="26.500" width="8" height="2.500" fill="#6E9BFF"/>
   </svg>`;
 }
-/** Compatibilidad: cadena SVG lista para incrustar. */
-export const TILO_SVG = tiloSvg();
 
 /** Avatar de Tilo. */
 export function tiloAvatar(size = 40) {
@@ -63,7 +61,7 @@ export function tiloSay({ kicker = TILO_NAME, text, actions = [], timeout = 2200
   const x = el("button", "tilo-note__x", null, { type: "button", "aria-label": "Cerrar aviso", title: "Cerrar" });
   x.append(icon("x"));
   x.addEventListener("click", closeTiloNote);
-  n.append(tiloAvatar(38), txt, x);
+  n.append(tiloAvatar(50), txt, x);
   if (actions.length) {
     const row = el("div", "tilo-note__acts");
     for (const a of actions) {
@@ -98,7 +96,7 @@ export function initTiloReminders(ctx) {
     if (document.hidden || document.querySelector(".guide__card, .fb, .nearby")) { setTimeout(ask, 60000); return; }
     try { sessionStorage.setItem("amv:fbAsked", "1"); } catch { /* modo privado */ }
     tiloSay({
-      text: "Si tienes un momento, me encantaría saber qué te parece el visor. Son diez segundos y me ayuda mucho a mejorar. ¡Gracias!",
+      text: "Si tienes un momento, me encantaría saber qué te parece el visor. No te llevará más de dos minutos y me ayuda mucho a mejorar. ¡Gracias!",
       actions: [
         { label: "Dar mi opinión", primary: true, fn: () => import("./feedback.js").then((m) => m.openFeedback(ctx)) },
         { label: "Ahora no", fn: () => {} },
