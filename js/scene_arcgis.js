@@ -221,7 +221,7 @@ async function openPanel(id) {
   for (const [pid, entry] of app.panels) entry.section.hidden = pid !== id;
   side.classList.toggle("is-open", !!id);
   side.setAttribute("aria-hidden", String(!id));
-  if (!id) { side.style.removeProperty("--sheet-h"); return; }
+  if (!id) { side.style.removeProperty("--sheet-h"); side.style.removeProperty("--sheet-f"); return; }
   // En móvil, al abrir una herramienta se cierran las ventanas flotantes (opinión, fuentes…)
   if (mqMobile.matches) window.dispatchEvent(new CustomEvent("amv:overlay", { detail: "panel" }));
 
@@ -229,9 +229,16 @@ async function openPanel(id) {
   // En móvil, Descubre se abre siempre a pantalla completa (desde arriba)
   if (mqMobile.matches && (id === "discover" || id === "favorites")) entry.size = "wide";
   applySize(entry.size);
-  if (mqMobile.matches) side.style.setProperty("--sheet-h", entry.size === "normal" ? "58%" : "92%");
+  if (mqMobile.matches) setSheet(entry.size === "normal" ? 0.58 : 0.92);
   if (!entry.mounted) await mountPanel(entry);
   entry.api?.onShow?.();
+}
+
+/** Altura de la hoja en móvil, como fracción del hueco libre entre la cabecera y la barra inferior. */
+function setSheet(f) {
+  const side = $("sidePanel");
+  side.style.setProperty("--sheet-f", String(f));
+  side.style.setProperty("--sheet-h", `${f * 100}%`);
 }
 
 function applySize(size) {
@@ -262,7 +269,7 @@ function setPanelSize(size) {
   }
   entry.size = size;
   store.set(`size:${entry.def.id}`, size);
-  if (mqMobile.matches) $("sidePanel").style.setProperty("--sheet-h", size === "normal" ? "58%" : "92%");
+  if (mqMobile.matches) setSheet(size === "normal" ? 0.58 : 0.92);
   applySize(size);
 }
 
@@ -299,11 +306,13 @@ function initSheetGestures() {
     if (!mqMobile.matches || st || !side.classList.contains("is-open")) return;
     const handle = e.target.closest(".sheet-grip, .panel__head, .adetail__head");
     if (!handle || e.target.closest("button, a, input, select, textarea")) return;
-    const pH = side.parentElement.getBoundingClientRect().height;
-    const h0 = side.getBoundingClientRect().height, maxH = pH * MAX;
+    // Hueco libre: desde el borde superior del contenedor hasta el pie de la hoja (encima de la barra inferior)
+    const box = side.getBoundingClientRect();
+    const pH = box.bottom - side.parentElement.getBoundingClientRect().top;
+    const h0 = box.height, maxH = pH * MAX;
     st = { id: e.pointerId, y0: e.clientY, h0, maxH, pH, off: maxH - h0, y: e.clientY, t: e.timeStamp, v: 0 };
     side.classList.add("is-dragging");
-    side.style.setProperty("--sheet-h", `${MAX * 100}%`); // altura máxima una sola vez; lo que sobra queda bajo la barra
+    setSheet(MAX); // altura máxima una sola vez; lo que sobra queda bajo la barra
     side.style.transform = `translate3d(0, ${st.off}px, 0)`;
     side.setPointerCapture(e.pointerId);
   });
