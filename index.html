@@ -31,15 +31,25 @@
       <a href="index.html" aria-current="page">Inicio</a>
       <a href="actividades.html">Visor 3D</a>
     </nav>
-    <div class="app-header__tools"><div class="auth" id="authSlot"></div></div>
-    <a class="app-header__block cal-block" href="actividades.html?panel=calendar" aria-label="Abrir calendario de actividades">
-      <img src="resources/images/logos/calendar-hud.svg" alt="" width="48" height="48" />
-      <span class="cal-block__txt"><small id="calBlockDow">Hoy</small><strong id="calBlockDay">—</strong><small id="calBlockMonth"></small></span>
-    </a>
+    <!-- Datos (nº de actividades, fecha de actualización y hoy) y, al final, el acceso -->
+    <div class="app-header__tools">
+      <span class="data-updated-m data-count-m" id="dataCountM" hidden></span>
+      <span class="data-updated-m" id="dataUpdatedM" hidden></span>
+      <a class="app-header__block cal-block" href="actividades.html?panel=calendar" aria-label="Abrir calendario de actividades">
+        <img src="resources/images/logos/calendar-hud.svg" alt="" width="48" height="48" />
+        <span class="cal-block__txt"><small id="calBlockDow">Hoy</small><strong id="calBlockDay">—</strong><small id="calBlockMonth"></small></span>
+      </a>
+      <div class="auth" id="authSlot"></div>
+    </div>
   </header>
 
   <main class="welcome-stage">
     <section class="welcome-card" id="welcomeCard" aria-labelledby="welcomeTitle">
+      <!-- Borde de la caja: línea fina y una luz que lo recorre en bucle (el trazado lo ajusta welcome.js al tamaño) -->
+      <svg class="welcome-card__trace" id="welcomeTrace" aria-hidden="true" focusable="false">
+        <defs><linearGradient id="welcomeTraceG" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#3CF2C4"/><stop offset="1" stop-color="#6E9BFF"/></linearGradient></defs>
+        <path class="base"/><path class="run" pathLength="100" stroke="url(#welcomeTraceG)"/>
+      </svg>
       <img class="welcome-card__logo" src="resources/images/logos/logo-actividades-mark.svg" alt="" width="64" height="64" />
       <div class="kicker">Madrid · Visor 3D</div>
       <h2 id="welcomeTitle">Explora las <em>actividades</em> de Madrid</h2>

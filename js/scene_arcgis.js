@@ -753,6 +753,7 @@ async function showDataDate(layer) {
     } catch { /* sin campo de edición */ }
   }
   out.textContent = t ? `Datos actualizados: ${new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(t)}` : "Fecha de actualización no disponible";
+  if (t) { try { localStorage.setItem("amv:dataDate", String(new Date(t).getTime())); } catch { /* modo privado */ } } // la portada la muestra al instante
   // En móvil (sin pie) la fecha va, discreta, en la cabecera
   const m = $("dataUpdatedM");
   if (m && t) {

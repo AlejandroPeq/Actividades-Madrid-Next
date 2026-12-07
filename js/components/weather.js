@@ -241,7 +241,7 @@ function applyScene(ctx, { light = false } = {}) {
 }
 
 function setLive(on) {
-  if (!on && W.live) { seedManual(); M.open = true; saveManual(); } // se parte de lo que se veía, con sombras
+  if (!on && W.live) { seedManual(); saveManual(); } // se parte de lo que se veía, con sombras; el ajuste manual sigue plegado
   W.live = on;
   try { localStorage.setItem("amv:wxLive", on ? "1" : "0"); } catch { /* modo privado */ }
   if (on) W.hour = 0;
@@ -258,8 +258,9 @@ function setLive(on) {
 // Al desmarcar «Tiempo real» se parte de lo que se veía, con sombras
 // activadas; el ajuste se recuerda entre visitas.
 // -------------------------------------------------------------------------
-const M = { date: null, shadows: true, weather: null, wind: { on: false, speed: 15, dir: 270 }, open: true, seeded: false };
+const M = { date: null, shadows: true, weather: null, wind: { on: false, speed: 15, dir: 270 }, open: false, seeded: false };
 try { Object.assign(M, JSON.parse(localStorage.getItem("amv:wxManual2") ?? "{}")); } catch { /* sin preferencias */ }
+M.open = false; // «Ajuste manual» siempre empieza plegado
 if (window.matchMedia?.("(max-width: 760px)").matches) M.wind = { ...M.wind, on: false }; // móvil: sin viento por defecto
 const saveManual = () => { try { localStorage.setItem("amv:wxManual2", JSON.stringify(M)); } catch { /* modo privado */ } };
 
@@ -307,7 +308,7 @@ function sunTimes(ms) {
 const hm = (h) => { const m = Math.round(((h % 24) + 24) % 24 * 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 const WTYPES = [["sunny", "sun", "Despejado"], ["cloudy", "cloud", "Nublado"], ["rainy", "rain", "Lluvia"], ["snowy", "snow", "Nieve"], ["foggy", "fog", "Niebla"]];
 
-/** Plegable «Ajuste manual»: se despliega al desmarcar el tiempo real. */
+/** Plegable «Ajuste manual»: plegado por defecto; se puede abrir con el tiempo real desmarcado. */
 function manualPanel(ctx) {
   const box = el("section", "wxm");
   const head = el("button", "wxm__head", null, { type: "button", "aria-expanded": "false" });
@@ -678,13 +679,15 @@ export async function initWeather(ctx) {
   const c = ctx.conf.weather ?? {};
   let pref = null;
   try { pref = localStorage.getItem("amv:wxLive"); } catch { /* modo privado */ }
-  W.live = pref == null ? c.liveByDefault !== false : pref === "1";
+  W.live = pref == null ? c.liveByDefault === true : pref === "1"; // desactivado salvo que se pida en conf o lo active el usuario
   // Móvil: viento animado desactivado por defecto (rendimiento); se puede activar en el panel
   if (ctx.isMobile?.() && W.windOn === null) W.windOn = false;
   const env = ctx.view.environment;
   W.orig = { weather: env.weather?.clone?.() ?? env.weather, date: env.lighting?.date ? new Date(env.lighting.date).getTime() : null };
   W.ready = load(ctx.conf).then((d) => { W.data = d; }).catch((err) => { console.warn("[weather]", err); throw err; });
   await W.ready;
+  // Sin tiempo real y sin ajuste previo: la escena conserva su tiempo y su luz originales
+  if (!W.live && !M.seeded) { seedOriginal(); M.shadows = perfConfig().shadows === true; saveManual(); }
   applyScene(ctx, { light: W.live });
   emit();
   clearInterval(W.timer);

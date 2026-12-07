@@ -1510,14 +1510,17 @@ body.welcome { overflow: hidden; }
   background: linear-gradient(160deg, rgba(18, 28, 46, .82), rgba(8, 13, 22, .78));
   backdrop-filter: blur(20px) saturate(140%);
   -webkit-backdrop-filter: blur(20px) saturate(140%);
-  clip-path: polygon(0 0, 8% 0, 11% 18px, 14% 0, 64% 0, 67% 18px, 70% 0, 100% 0, 100% 100%, 0 100%);
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
   transition: transform .5s var(--ease), opacity .6s var(--ease);
   animation: card-in 1s var(--ease) both .15s;
 }
-/* Barra flúor superior y borde luminoso que sigue al cursor */
-.welcome-card::before {
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--grad);
-}
+/* Borde: línea fina y una luz flúor que recorre el contorno en bucle; brillo que sigue al cursor */
+.welcome-card__trace { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.welcome-card__trace path { fill: none; }
+.welcome-card__trace .base { stroke: rgba(255, 255, 255, .12); stroke-width: 1; }
+.welcome-card__trace .run { stroke-width: 2; stroke-linecap: butt; stroke-dasharray: 11 39; filter: drop-shadow(0 0 5px rgba(60, 242, 196, .75)); animation: card-trace 9s linear infinite; }
+@keyframes card-trace { to { stroke-dashoffset: -100; } }
+@media (prefers-reduced-motion: reduce) { .welcome-card__trace .run { animation: none; stroke-dasharray: none; opacity: .5; } }
 .welcome-card::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgba(60, 242, 196, .14), transparent 65%);
@@ -1754,10 +1757,10 @@ body.is-leaving .welcome-card { opacity: 0; transform: translateY(-12px); }
 .scnav__btn:hover::after, .scnav__btn:focus-visible::after { opacity: 1; transform: translate(0, -50%); }
 /* La aguja de la brújula gira con la cámara */
 .scnav__needle { display: grid; place-items: center; transition: transform .12s linear; }
-.scnav__needle .n { fill: #FF5577; }
-.scnav__needle .s { fill: var(--text-2); }
-.scnav__needle .c { fill: #0a0f17; stroke: var(--text-2); stroke-width: 1; }
-.scnav__btn--compass.is-off-north { color: var(--accent); }
+/* Mismo color que el resto de controles: el norte, lleno; el sur, atenuado */
+.scnav__needle .n { fill: currentColor; }
+.scnav__needle .s { fill: currentColor; opacity: .4; }
+.scnav__needle .c { fill: #0a0f17; stroke: currentColor; stroke-width: 1; }
 .scnav__tag { position: absolute; right: 4px; bottom: 3px; font: 700 8.5px var(--font-mono); color: var(--accent); letter-spacing: .04em; }
 .scnav__btn.is-busy calcite-icon { animation: spin 1s linear infinite; color: var(--accent); }
 /* Una ficha anclada arriba a la derecha deja sitio a los controles */
@@ -3921,3 +3924,44 @@ body.viewer .app-header { overflow-x: clip; overflow-y: visible; } /* sin desbor
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M6 1h15v15l-5 5H1V6z' fill='%233d6fe8' stroke='%233d6fe8' stroke-width='1.500'/%3E%3Cpath d='M6.500 11.300l3.200 3.200 5.800-6.400' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E"); }
 .fb-cat[aria-pressed="true"] .fb-cat__chk { opacity: 1; transform: none; }
 .fb-cat:focus-visible { outline: 2px solid #6E9BFF; outline-offset: 2px; }
+
+/* Portada en móvil: sin acceso; en su lugar, la fecha y hora de actualización de los datos */
+@media (max-width: 760px) {
+  .welcome .auth { display: none !important; }
+  .welcome .app-header__tools { margin-left: auto; padding-right: 12px; display: flex; align-items: center; }
+}
+
+/* Móvil: los buscadores fijos de Buscar y Agenda tapan el margen superior del panel al hacer scroll (sin hueco transparente) */
+@media (max-width: 760px) {
+  .srch > .search-box--big::before, .cal__agsearch::before { content: ""; position: absolute; left: -2px; right: -2px; bottom: calc(100% + 1px); height: 20px; background: var(--bg-panel, #fff); pointer-events: none; }
+  .cal__agsearch::before { bottom: 100%; }
+  .srch__summary { top: 36px; }
+}
+
+/* Portada en móvil: número de actividades delante de la fecha de los datos, separados por una línea */
+@media (max-width: 760px) {
+  .welcome .app-header__tools { gap: 12px; }
+  .data-count-m { padding-right: 12px; border-right: 1px solid var(--line-2); }
+  .data-count-m b { color: var(--accent); }
+}
+
+/* Portada · cabecera ordenada: navegación a la izquierda; a la derecha, los datos (actividades · actualización · hoy) y al final el acceso */
+.welcome .app-header__tools { gap: 0; padding: 0 32px 0 0; align-items: center; }
+.welcome .app-header__tools > * { flex: none; }
+.welcome .app-header__tools .cal-block { width: auto; align-self: stretch; padding: 0 22px; overflow: visible; }
+.welcome .app-header__tools .cal-block:hover { background: transparent; }
+.welcome .auth { margin-left: 22px; }
+@media (min-width: 761px) {
+  .welcome .data-updated-m { display: grid; justify-items: start; gap: 3px; line-height: 1.1; white-space: nowrap; padding: 0 22px; border-right: 1px solid var(--line-2); }
+  .welcome .data-updated-m small { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .welcome .data-updated-m b { font: 500 14px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+  .welcome .data-count-m b { color: var(--accent); }
+  .welcome .app-header__tools .cal-block::after { content: ""; position: absolute; right: 0; top: 50%; width: 1px; height: 30px; margin-top: -15px; background: var(--line-2); }
+}
+/* Anchos intermedios: primero cede el bloque de hoy y después la fecha */
+@media (min-width: 761px) and (max-width: 1120px) { .welcome .app-header__tools .cal-block { display: none; } }
+@media (min-width: 761px) and (max-width: 940px) { .welcome #dataUpdatedM { display: none !important; } }
+@media (max-width: 760px) { .welcome .app-header__tools { gap: 12px; padding-right: 12px; } .welcome .auth { margin-left: 0; } }
+
+/* Cargador: logo limpio, sin filtro ni halo detrás (en móvil el filtro dejaba a veces un recuadro negro) */
+.scene-loader img { filter: none; background: none; }

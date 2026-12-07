@@ -348,8 +348,86 @@ resize();
 if (reduceMotion) draw(0);
 else raf = requestAnimationFrame(frame);
 
+// Borde animado de la caja: el trazado sigue su contorno achaflanado a cualquier tamaño
+{
+  const card = document.getElementById("welcomeCard"), svg = document.getElementById("welcomeTrace");
+  if (card && svg) {
+    const C = 22, I = 1; // chaflán (como el clip-path) y margen interior para que el trazo no se recorte
+    const fit = () => {
+      const w = card.clientWidth, h = card.clientHeight;
+      const d = `M${I} ${I}H${w - C}L${w - I} ${C}V${h - I}H${C}L${I} ${h - C}Z`;
+      svg.querySelectorAll("path").forEach((p) => p.setAttribute("d", d));
+      svg.querySelector("linearGradient")?.setAttribute("x2", String(w));
+    };
+    fit();
+    new ResizeObserver(fit).observe(card);
+  }
+}
+
 // Sesión de ArcGIS en la cabecera (compartida con el visor)
 initAuth();
+
+// Cabecera: número de actividades y fecha y hora de la última actualización de los datos (en móvil, en lugar del acceso).
+// Se pinta al instante con la última conocida y se refresca leyendo la capa pública de actividades.
+{
+  const KEY = "amv:dataDate", KEY_N = "amv:dataCount";
+  const out = document.getElementById("dataUpdatedM"), outN = document.getElementById("dataCountM");
+  // Número de actividades de la capa, delante de la fecha
+  const paintCount = (n) => {
+    if (!outN || !(n > 0)) return;
+    const small = document.createElement("small"), b = document.createElement("b");
+    small.textContent = "Actividades"; b.textContent = n.toLocaleString("es-ES");
+    outN.replaceChildren(small, b);
+    outN.title = `${n.toLocaleString("es-ES")} actividades en el visor`;
+    outN.hidden = false;
+  };
+  const paint = (t) => {
+    if (!out || !t) return;
+    const d = new Date(t);
+    const day = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" }).format(d).replace(".", "");
+    const hour = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(d);
+    const small = document.createElement("small"), b = document.createElement("b");
+    small.textContent = "Datos al día"; b.textContent = `${day} · ${hour}`;
+    out.replaceChildren(small, b);
+    out.title = `Datos actualizados: ${new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(d)}`;
+    out.hidden = false;
+  };
+  const json = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+  const find = (layers, title) => {
+    for (const l of layers ?? []) {
+      if (l.title === title && l.url) return l;
+      const sub = find(l.layers, title);
+      if (sub) return sub;
+    }
+    return null;
+  };
+  const refresh = async () => {
+    const conf = await json(new URL("./conf.json", import.meta.url));
+    const portal = (conf.portal?.url ?? "https://www.arcgis.com").replace(/\/$/, "");
+    const scene = await json(`${portal}/sharing/rest/content/items/${conf.scene.itemId}/data?f=json`);
+    const lyr = find(scene.operationalLayers, conf.scene.activitiesLayer?.title);
+    if (!lyr) return;
+    json(`${lyr.url}/query?where=1%3D1&returnCountOnly=true&f=json`).then((r) => {
+      if (!(r.count > 0)) return;
+      paintCount(r.count);
+      try { localStorage.setItem(KEY_N, String(r.count)); } catch { /* modo privado */ }
+    }).catch((err) => console.warn("[welcome] número de actividades", err));
+    const info = await json(`${lyr.url}?f=json`);
+    let t = info.editingInfo?.lastEditDate;
+    if (!t) {
+      const stat = encodeURIComponent(JSON.stringify([{ statisticType: "max", onStatisticField: "EditDate", outStatisticFieldName: "m" }]));
+      const r = await json(`${lyr.url}/query?where=1%3D1&outStatistics=${stat}&f=json`);
+      t = r.features?.[0]?.attributes?.m;
+    }
+    if (!t) return;
+    paint(t);
+    try { localStorage.setItem(KEY, String(t)); } catch { /* modo privado */ }
+  };
+  if (out) {
+    try { paint(Number(localStorage.getItem(KEY)) || 0); paintCount(Number(localStorage.getItem(KEY_N)) || 0); } catch { /* modo privado */ }
+    refresh().catch((err) => console.warn("[welcome] fecha de datos", err));
+  }
+}
 
 // Bloque del calendario en la cabecera: fecha de hoy
 {
