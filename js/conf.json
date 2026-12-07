@@ -46,6 +46,13 @@
     "activitiesLayer": {
       "title": "Actividades Madrid Proximos 100 días",
       "id": ""
+    },
+    "flyingTilo": {
+      "_nota": "Tilo volador sobre la escena (sólo escritorio). enabled: false lo desactiva por completo. stay: ms que permanece visible. peculiarEvery: ms mínimos entre comentarios espontáneos al mover el mapa. peculiarScale: escala a partir de la cual comenta lo que se ve.",
+      "enabled": true,
+      "stay": 16000,
+      "peculiarEvery": 75000,
+      "peculiarScale": 45000
     }
   },
   "analysis": {

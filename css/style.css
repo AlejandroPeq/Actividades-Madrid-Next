@@ -3968,3 +3968,92 @@ body.viewer .app-header { overflow-x: clip; overflow-y: visible; } /* sin desbor
 
 /* Calendario a dos columnas (escritorio): el mes se queda fijo mientras se recorre la agenda del día */
 @container (min-width: 700px) { .cal__gridbox { position: sticky; top: 2px; align-self: start; } }
+
+/* «Cerca de ti»: el título fijo de cada tramo queda a ras del borde superior del listado (sin franja transparente encima) */
+.nbw__body { padding-top: 0; }
+.nbw__bandh { top: 0; background: #080c13; }
+.nbw__band:first-child .nbw__bandh { padding-top: 18px; }
+
+/* Cargando = Tilo: en el cargador de la escena y en los «Cargando…» de los paneles */
+.scene-loader img { width: 104px; height: 104px; }
+.panel__loading { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.panel__loading::before { content: ""; flex: none; width: 40px; height: 40px; background: url("../resources/images/logos/tilo-loader.svg") center / contain no-repeat; }
+
+/* Etiquetas de contexto sin recuadro (en toda la app): texto en versalitas con un pequeño
+   marcador achaflanado del color de la etiqueta, en lugar de una caja con borde */
+.disc__preset, .adetail__theme, .acard__state, .dhelp__state {
+  display: inline-flex; align-items: center; gap: 8px; justify-self: start; padding: 0; border: 0; background: none;
+  font: 600 11.500px/1.3 var(--font-main); letter-spacing: .08em; text-transform: uppercase;
+}
+.acard__state::before, .dhelp__state::before {
+  content: ""; flex: none; width: 8px; height: 8px; background: currentColor;
+  clip-path: polygon(30% 0, 100% 0, 100% 70%, 70% 100%, 0 100%, 0 30%);
+}
+/* Descubre · plan elegido: la estrella en una tesela achaflanada, como los iconos de categoría */
+.disc__preset { margin: 4px 0 -2px; color: var(--accent-2, #3d6fe8); }
+.disc__preset calcite-icon { flex: none; width: 22px; height: 22px; padding: 3px; box-sizing: border-box; --calcite-icon-color: #fff; color: #fff; background: linear-gradient(135deg, #3CF2C4, #6E9BFF);
+  clip-path: polygon(22% 0, 100% 0, 100% 78%, 78% 100%, 0 100%, 0 22%); }
+.adetail__theme { color: color-mix(in srgb, var(--c) 70%, #0d1b2a); }
+.acard__state { margin-bottom: 4px; font-size: 10.500px; }
+.dhelp__state { margin-top: 6px; color: var(--muted); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.dhelp__state.is-on { color: var(--accent-2, #3d6fe8); background: none; }
+
+/* «Cargando…» de los paneles: Tilo centrado y más grande, con el texto debajo y la barra de carga del visor */
+.panel__loading { flex-direction: column; justify-content: center; gap: 12px; min-height: 220px; padding: 28px 0; text-align: center;
+  font-size: 13.500px; font-weight: 500; letter-spacing: .01em; color: var(--muted); }
+.panel__loading::before { width: 84px; height: 84px; }
+.panel__loading::after { content: ""; width: 132px; height: 2px;
+  background: linear-gradient(90deg, #3CF2C4, #6E9BFF) no-repeat 0 0 / 40% 100%, rgba(13, 27, 42, .1);
+  animation: panel-load 1.200s var(--ease) infinite; }
+@keyframes panel-load { from { background-position: -60% 0, 0 0; } to { background-position: 160% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .panel__loading::after { animation: none; background-position: 50% 0, 0 0; } }
+
+/* =========================================================================
+   Tilo volador (sólo escritorio): figura anclada a un punto del mapa
+   ========================================================================= */
+.ftilo { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .3s var(--ease); will-change: transform; }
+.ftilo[hidden] { display: none; }
+.ftilo.is-in { opacity: 1; }
+.ftilo.is-flying { transition: transform .95s cubic-bezier(.3, .75, .2, 1), opacity .3s var(--ease); }
+/* Marca del punto: rombos que laten (líneas rectas, como el resto de la interfaz) */
+.ftilo__ring { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border: 2px solid #3CF2C4; transform: rotate(45deg); animation: ftilo-ring 1.800s ease-out infinite; }
+.ftilo__ring::after { content: ""; position: absolute; inset: 7px; background: #3CF2C4; opacity: .9; }
+@keyframes ftilo-ring { 0% { box-shadow: 0 0 0 0 rgba(60, 242, 196, .55); } 100% { box-shadow: 0 0 0 16px rgba(60, 242, 196, 0); } }
+.ftilo.is-edge .ftilo__ring, .ftilo.is-edge .ftilo__beam { opacity: 0; }
+/* Haz que une a Tilo con el punto */
+.ftilo__beam { position: absolute; left: -1px; top: -62px; height: 44px; border-left: 2px dashed rgba(60, 242, 196, .75); }
+.ftilo__bot { position: absolute; left: -28px; top: -122px; width: 56px; height: 56px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; animation: ftilo-hover 2.600s ease-in-out infinite; }
+.ftilo__bot .tilo { display: block; transition: transform .35s var(--ease); }
+.ftilo.is-flying .ftilo__bot .tilo { transform: rotate(-14deg) scale(.92); }
+.ftilo__bot:hover .tilo { transform: scale(1.080); }
+.ftilo__bot:focus-visible { outline: 2px solid #6E9BFF; outline-offset: 4px; }
+@keyframes ftilo-hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+/* Bocadillo */
+.ftilo__say { position: absolute; left: 40px; top: -136px; width: 300px; padding: 12px 36px 12px 14px; pointer-events: auto;
+  display: grid; gap: 6px; background: rgba(8, 12, 19, .97); border: 1px solid var(--line-2); color: var(--text);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  transition: opacity .25s var(--ease) .1s, transform .25s var(--ease) .1s; }
+.ftilo__say::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--grad); }
+.ftilo.is-left .ftilo__say { left: auto; right: 40px; }
+.ftilo.is-flying .ftilo__say { opacity: 0; transform: translateY(8px); transition-delay: 0s; }
+.ftilo__kicker { font: 600 10.500px var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+.ftilo__text { margin: 0; font-size: 14px; line-height: 1.45; }
+.ftilo__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.ftilo__btn { height: 32px; padding: 0 12px; border: 1px solid var(--line-2); background: none; color: var(--text-2); font: 600 12.500px var(--font-main); cursor: pointer; white-space: nowrap; transition: border-color .2s, color .2s; }
+.ftilo__btn:hover { border-color: var(--accent); color: var(--text); }
+.ftilo__btn.is-primary { border: 0; background: var(--grad); color: var(--accent-ink); }
+.ftilo__mute { margin-left: auto; padding: 4px 0; border: 0; background: none; color: var(--muted); font: 500 11.500px var(--font-main); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ftilo__mute:hover { color: var(--text-2); }
+.ftilo__x { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; display: grid; place-items: center; border: 0; background: none; color: var(--text-2); cursor: pointer; }
+.ftilo__x:hover { color: var(--text); }
+@media (max-width: 760px) { .ftilo { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .ftilo__ring, .ftilo__bot { animation: none; } .ftilo.is-flying { transition: opacity .3s; } }
+
+/* Guía en móvil: el índice ocupa toda la pantalla */
+.guide__card.is-mobile.is-index {
+  clip-path: none; border: 0; background: #0a0f17; transition: none;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 18px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.guide__card.is-mobile.is-index .guide__actions { display: none; }
+.guide__card.is-mobile.is-index .guide__index { margin-bottom: 0; border-bottom: 0; }
+.guide__card.is-mobile.is-index .guide__demo { display: none; }

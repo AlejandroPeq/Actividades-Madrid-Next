@@ -17,7 +17,7 @@
    · En la escena: estética de plano de transporte (color oficial de cada
      línea con filete, caminos a pie en puntos, salida y destino marcados).
    ========================================================================= */
-import { el, icon as calciteIcon, toast, stepNav } from "./dom.js";
+import { el, icon as calciteIcon, toast, stepNav, keepScroll } from "./dom.js";
 
 /**
  * Iconos: Calcite no tiene metro, tren ni tranvía (y algunos otros nombres no
@@ -972,7 +972,9 @@ export async function mount(root, ctx) {
   }
 
   const ORDER = ["metro", "cercanias", "ligero", "emt", "inter", "bike"];
-  function renderAround() {
+  // Los repintados conservan el scroll: pulsar una opción no devuelve al principio del panel
+  function renderAround() { return keepScroll(around, renderAroundNow); }
+  function renderAroundNow() {
     around.replaceChildren();
     if (!S.items.length) { around.append(el("p", "empty", "No hay transporte público registrado en el entorno inmediato.")); return; }
     const intro = el("p", "trv-around__intro", "Pulsa un medio para ver sus estaciones o paradas, y una de ellas para ver el camino por las calles.");
@@ -1062,7 +1064,8 @@ export async function mount(root, ctx) {
     b.addEventListener("click", fn);
     return b;
   };
-  function renderPlan() {
+  function renderPlan() { return keepScroll(planBox, renderPlanNow); }
+  function renderPlanNow() {
     planBox.replaceChildren();
     if (S.step === "modes") return planBox.append(askModes());
     if (S.step === "origin") return planBox.append(askOrigin());
@@ -1315,7 +1318,8 @@ export async function mount(root, ctx) {
     if (o.id === "car") out.push([4, null, "wait"]);
     return out.filter((p) => p[0] > 0);
   }
-  function renderResult() {
+  function renderResult() { return keepScroll(planBox, renderResultNow); }
+  function renderResultNow() {
     const box = resBox();
     if (!box) return;
     box.replaceChildren();

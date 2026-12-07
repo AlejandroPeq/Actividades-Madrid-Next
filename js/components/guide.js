@@ -416,6 +416,8 @@ export function startGuide(ctx) {
       const tabs = document.getElementById("mobileTabs")?.getBoundingClientRect();
       left = 8; topPx = (head?.bottom ?? 0) + 8;
       ch = Math.max(320, (tabs?.top ?? vh) - 10 - topPx);
+      // Con el índice abierto, la tarjeta ocupa la pantalla completa
+      if (card.classList.contains("is-index")) { left = 0; topPx = 0; ch = vh; card.style.width = `${vw}px`; }
       card.style.height = `${ch}px`;
       // El teléfono de la demostración crece hasta llenar el hueco disponible
       const ph = demoBox.querySelector(".gph");

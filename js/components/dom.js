@@ -31,6 +31,22 @@ export function iconButton(name, label, className = "icon-btn") {
 }
 
 /**
+ * Ejecuta un repintado conservando la posición de scroll del contenedor:
+ * al vaciar y volver a llenar un bloque, el navegador saltaría al principio.
+ */
+export function keepScroll(node, fn) {
+  let sc = node;
+  while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+  const y = sc?.scrollTop ?? 0;
+  const out = fn();
+  if (sc && y) {
+    sc.scrollTop = y;
+    requestAnimationFrame(() => { if (Math.abs(sc.scrollTop - y) > 1) sc.scrollTop = y; });
+  }
+  return out;
+}
+
+/**
  * Navegación por pasos, igual en todo el visor: ‹ [ 2 / 5 · texto ] ›.
  * onPrev / onNext nulos dejan la flecha desactivada.
  */

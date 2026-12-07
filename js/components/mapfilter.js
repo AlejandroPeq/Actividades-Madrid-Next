@@ -52,6 +52,8 @@ export async function setMapFilter(ctx, f) {
   const { c, txt } = chip(ctx);
   txt.replaceChildren(icon("filter"), el("b", null, nf.format(f.oids.length)), el("span", null, `actividad${f.oids.length === 1 ? "" : "es"}${f.label ? ` · ${f.label}` : ""}`));
   c.hidden = false;
+  // Aviso local para el asistente (Tilo comenta los resultados sobre el mapa)
+  window.dispatchEvent(new CustomEvent("amv:results", { detail: { source: f.source, oids: f.oids, label: f.label ?? "" } }));
 }
 
 export function clearMapFilter(source) {
@@ -59,5 +61,6 @@ export function clearMapFilter(source) {
   if (F.lv) F.lv.filter = null;
   F.owner = null;
   if (F.chip) F.chip.c.hidden = true;
+  window.dispatchEvent(new CustomEvent("amv:results", { detail: { source: null, oids: null } }));
 }
 

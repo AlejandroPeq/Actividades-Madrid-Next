@@ -788,23 +788,25 @@ async function bindCameraFooter(view) {
 
 function bindHeaderSearch() {
   const input = $("headerSearch");
-  // Al pulsar el buscador de la cabecera se abre ya el panel de búsqueda;
-  // el foco se queda en la cabecera y lo escrito se refleja en el panel.
-  const push = async (sync = true) => {
-    const entry = app.panels.get("search");
-    if (!entry) return;
+  // El buscador de la cabecera sólo es la puerta de entrada: al pulsarlo (o con «/») se abre el panel
+  // de búsqueda y el cursor pasa a su buscador, para escribir en un único sitio. Si se llega a teclear
+  // algo aquí antes de que el panel esté listo, ese texto viaja al panel.
+  const go = async () => {
+    if (!app.panels.get("search")) return;
+    const typed = input.value;
+    input.value = "";
     if (app.activePanel !== "search") {
-      app.pendingSearch = input.value;
-      app.keepHeaderFocus = true;
+      if (typed) app.pendingSearch = typed;
       await openPanel("search");
-      app.keepHeaderFocus = false;
     }
-    if (sync) entry.api?.setQuery?.(input.value);
+    const api = app.panels.get("search")?.api;
+    if (typed) api?.setQuery?.(typed);
+    input.blur();
+    api?.focus?.();
   };
-  input.addEventListener("input", () => push());
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter") push(); if (e.key === "Escape") input.blur(); });
-  input.addEventListener("focus", () => push(!!input.value)); // vacío: sólo abre (no borra la búsqueda del panel)
-  input.addEventListener("click", () => { if (app.activePanel !== "search") push(!!input.value); }); // ya tenía el foco
+  input.addEventListener("focus", go);
+  input.addEventListener("input", go);
+  input.addEventListener("click", go);
 }
 
 function bindHeaderTools() {
@@ -889,6 +891,7 @@ async function init() {
     import("./components/favorites.js").then((m) => m.initFavorites(ctx)).catch((e) => console.error("[favorites]", e));
     import("./components/nearby.js").then((m) => m.initNearby(ctx)).catch((e) => console.error("[nearby]", e));
     import("./components/tilo.js").then((m) => m.initTiloReminders(ctx)).catch((e) => console.error("[tilo]", e));
+    import("./components/flytilo.js").then((m) => m.initFlyTilo(ctx)).catch((e) => console.error("[flytilo]", e));
     // El tiempo real se aplica a la escena desde el inicio (desactivable)
     import("./components/weather.js").then((m) => m.initWeather(ctx)).catch((e) => console.error("[weather]", e));
     // Smart Mapping inicial: ninguno salvo que se configure (el mapa de calor es opcional)

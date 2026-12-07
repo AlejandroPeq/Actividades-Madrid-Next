@@ -272,7 +272,9 @@ export async function mount(root, ctx) {
 
   return {
     setQuery,
-    onShow() { if (!ctx.isMobile?.() && !ctx.app.keepHeaderFocus) input.focus({ preventScroll: true }); applyMap(); },
+    /** Cursor en el buscador del panel, al final del texto. */
+    focus() { input.focus({ preventScroll: true }); const n = input.value.length; try { input.setSelectionRange(n, n); } catch { /* tipo de campo sin selección */ } },
+    onShow() { if (!ctx.isMobile?.()) input.focus({ preventScroll: true }); applyMap(); },
     onHide() { /* el filtro se mantiene en la escena (se quita desde el chip) */ },
   };
 }

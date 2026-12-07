@@ -14,7 +14,7 @@
      ArcGIS interpreta la petición y redacta la narrativa del plan. La ruta
      se calcula siempre con los datos reales.
    ========================================================================= */
-import { el, icon, nf, toast, stepNav } from "./dom.js";
+import { el, icon, nf, toast, stepNav, keepScroll } from "./dom.js";
 import { themeIcon } from "./themeicons.js";
 import { getAnalysisData, THEMES, themeById } from "./analysis.js";
 import { openActivityCard } from "./symbology.js";
@@ -338,6 +338,13 @@ export async function mount(root, ctx) {
     });
   }
 
+  // Cambia el contenido del panel. Si es la misma vista que se repinta (otra pregunta, otra versión
+  // del plan), se conserva el scroll; al pasar a una vista distinta se empieza desde arriba.
+  function swap(box) {
+    const same = wrap.firstElementChild && wrap.firstElementChild.className.split(" ")[0] === box.className.split(" ")[0];
+    if (same) keepScroll(wrap, () => wrap.replaceChildren(box));
+    else wrap.replaceChildren(box);
+  }
   function renderStep() {
     const q = Q[step];
     const box = el("div", "disc__q");
@@ -409,7 +416,7 @@ export async function mount(root, ctx) {
       });
       box.append(row, dl);
     }
-    wrap.replaceChildren(box);
+    swap(box);
   }
 
   // ------------------------------------------------ Con tus palabras (IA)
@@ -793,7 +800,7 @@ export async function mount(root, ctx) {
       actions.append(clear);
     }
     box.append(actions);
-    wrap.replaceChildren(box);
+    swap(box);
   }
 
   renderHome();

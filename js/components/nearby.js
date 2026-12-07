@@ -47,6 +47,9 @@ async function onPosition(e) {
   const fresh = near.filter((x) => !N.seen.has(x.r.oid));
   if (!first && !fresh.length) return;
   for (const x of near) N.seen.add(x.r.oid);
+  // En escritorio lo cuenta Tilo volando sobre el mapa (flytilo.js); si no lo recoge, el aviso habitual
+  const ev = new CustomEvent("amv:nearby", { cancelable: true, detail: { near, all, first, radius: N.radius } });
+  if (!window.dispatchEvent(ev)) { for (const x of near) N.seen.add(x.r.oid); return; }
   notice(near, all[0], first);
 }
 
