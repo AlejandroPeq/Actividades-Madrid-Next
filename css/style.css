@@ -45,7 +45,8 @@
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 
   /* Layout */
-  --header-h: 92px;
+  --safe-top: 0px;   /* notch / barra de estado: sólo en móvil (ver «ZONA SEGURA» al final) */
+  --header-h: calc(92px + var(--safe-top));
   --footer-h: 36px;
   --nav-w:    88px;
   --panel-w:  360px;
@@ -1560,7 +1561,7 @@ body.is-leaving .welcome-card { opacity: 0; transform: translateY(-12px); }
   .app-header__block { width: 160px; }
 }
 @media (max-width: 860px) {
-  :root { --header-h: 64px; }
+  :root { --header-h: calc(64px + var(--safe-top)); }
   .app-nav, .app-status, .app-header__sep { display: none; }
   .app-header__tools { padding: 0 12px; gap: 8px; }
   .app-header__brand img { height: 40px; }
@@ -4138,3 +4139,18 @@ body.viewer .app-header { overflow-x: clip; overflow-y: visible; } /* sin desbor
 .sm__reset strong { font-size: 13px; }
 .sm__reset small { font-size: 11.5px; color: var(--muted); }
 .sm__reset:hover { border-color: #3d6fe8; background: #f2f6ff; }
+
+/* =========================================================================
+   ZONA SEGURA (iPhone con notch, app instalada a pantalla completa)
+   La cabecera crece lo que ocupa la barra de estado y su contenido queda
+   por debajo; todo lo que se coloca con --header-h se desplaza con ella.
+   ========================================================================= */
+/* Sólo en dispositivos táctiles: en escritorio la cabecera queda como siempre. */
+@media (hover: none) and (pointer: coarse) {
+  :root { --safe-top: env(safe-area-inset-top, 0px); }
+  .app-header {
+    padding-top: var(--safe-top);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+}
